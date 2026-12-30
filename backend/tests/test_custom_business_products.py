@@ -76,6 +76,22 @@ async def test_validation(async_client, invalid):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("field", ["sku", "name", "active"])
+async def test_replace_rejects_null_required_fields(async_client, field):
+    created = await async_client.post(BASE, json=PRODUCT)
+    assert created.status_code == 201, created.text
+    product_id = created.json()["id"]
+
+    response = await async_client.put(f"{BASE}/{product_id}", json={**PRODUCT, field: None})
+    assert response.status_code == 422, response.text
+
+    # The rejected replacement must not alter the saved row.
+    detail = await async_client.get(f"{BASE}/{product_id}")
+    assert detail.status_code == 200
+    assert detail.json() == created.json()
+
+
+@pytest.mark.asyncio
 async def test_access_requires_admin_when_auth_enabled(async_client, db_session):
     db_session.add_all(
         [
