@@ -1,0 +1,96 @@
+"""API regression tests for the custom business catalog."""
+
+import pytest
+
+from backend.app.core.auth import create_access_token
+from backend.app.models.settings import Settings
+from backend.app.models.user import User
+
+BASE = "/api/v1/business/products"
+PRODUCT = {"sku": "socket-001", "name": "Socket holder", "description": "Packout insert", "price_cents": 2499}
+
+
+@pytest.mark.asyncio
+async def test_product_lifecycle(async_client):
+    created = await async_client.post(BASE, json=PRODUCT)
+    assert created.status_code == 201, created.text
+    product = created.json()
+    product_id = product["id"]
+    assert product["sku"] == "SOCKET-001"
+    assert product["price_cents"] == 2499
+    assert product["active"] is True
+    listed = await async_client.get(BASE)
+    assert listed.status_code == 200
+    assert [item["id"] for item in listed.json()] == [product_id]
+
+    changed = await async_client.put(
+        f"{BASE}/{product_id}", json={**PRODUCT, "name": "Metric socket holder", "price_cents": 0}
+    )
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["price_cents"] == 0
+    detail = await async_client.get(f"{BASE}/{product_id}")
+    assert detail.json()["name"] == "Metric socket holder"
+
+    archived = await async_client.put(f"{BASE}/{product_id}", json={**PRODUCT, "active": False})
+    assert archived.status_code == 200
+    assert (await async_client.get(BASE)).json() == []
+    assert (await async_client.get(BASE, params={"include_archived": True})).json()[0]["id"] == product_id
+
+    restored = await async_client.put(f"{BASE}/{product_id}", json={**PRODUCT, "price_cents": None})
+    assert restored.status_code == 200
+    assert restored.json()["active"] is True
+    assert restored.json()["price_cents"] is None
+
+
+@pytest.mark.asyncio
+async def test_duplicate_sku_and_missing_product(async_client):
+    assert (await async_client.post(BASE, json=PRODUCT)).status_code == 201
+    duplicate = await async_client.post(BASE, json={**PRODUCT, "sku": "  Socket-001  "})
+    assert duplicate.status_code == 409
+    second = await async_client.post(BASE, json={**PRODUCT, "sku": "socket-002"})
+    assert second.status_code == 201
+    collision = await async_client.put(f"{BASE}/{second.json()['id']}", json=PRODUCT)
+    assert collision.status_code == 409
+    assert (await async_client.get(f"{BASE}/{second.json()['id']}")).json()["sku"] == "SOCKET-002"
+    assert (await async_client.get(f"{BASE}/999999")).status_code == 404
+    assert (await async_client.put(f"{BASE}/999999", json=PRODUCT)).status_code == 404
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        {"sku": ""},
+        {"sku": "invalid / sku"},
+        {"name": "  "},
+        {"price_cents": -1},
+        {"price_cents": 2.5},
+        {"price_cents": "100"},
+        {"price_cents": 2147483648},
+        {"unexpected": True},
+    ],
+)
+async def test_validation(async_client, invalid):
+    response = await async_client.post(BASE, json={**PRODUCT, **invalid})
+    assert response.status_code == 422, response.text
+
+
+@pytest.mark.asyncio
+async def test_access_requires_admin_when_auth_enabled(async_client, db_session):
+    db_session.add_all(
+        [
+            Settings(key="auth_enabled", value="true"),
+            User(username="catalog-admin", role="admin"),
+            User(username="catalog-reader", role="user"),
+        ]
+    )
+    await db_session.commit()
+
+    assert (await async_client.get(BASE)).status_code == 401
+    assert (await async_client.get(BASE, headers={"X-API-Key": "bb_not-an-admin"})).status_code == 403
+    reader = create_access_token({"sub": "catalog-reader"})
+    assert (await async_client.get(BASE, headers={"Authorization": f"Bearer {reader}"})).status_code == 403
+    admin = create_access_token({"sub": "catalog-admin"})
+    headers = {"Authorization": f"Bearer {admin}"}
+    assert (await async_client.post(BASE, json=PRODUCT, headers=headers)).status_code == 201
+    assert (await async_client.get(BASE, headers=headers)).status_code == 200
