@@ -5,6 +5,7 @@ from backend.app.models.api_key import APIKey
 from backend.app.models.archive import PrintArchive
 from backend.app.models.archive_alias import ArchiveAlias
 from backend.app.models.auth_ephemeral import AuthEphemeralToken, AuthRateLimitEvent
+from backend.app.models.business_product import BusinessProduct
 from backend.app.models.color_catalog import ColorCatalogEntry
 from backend.app.models.connected_app import ConnectedApp, ConnectedAppGrant
 from backend.app.models.filament import Filament
@@ -78,6 +79,7 @@ __all__ = [
     "NotificationLiveActivity",
     "NotificationLockScreenWidget",
     "Project",
+    "BusinessProduct",
     "APIKey",
     "AMSSensorHistory",
     "PrinterSensorHistory",
