@@ -110,6 +110,7 @@ describe('Layout', () => {
         // Navigation links should be present
         const links = document.querySelectorAll('a');
         expect(links.length).toBeGreaterThan(0);
+        expect(document.querySelector('aside a[href="/business"]')).toBeInTheDocument();
       });
     });
   });
@@ -312,6 +313,7 @@ describe('Layout', () => {
       await waitFor(() => {
         expect(document.querySelector('aside a[href="/finance"]')).toBeInTheDocument();
       });
+      expect(document.querySelector('aside a[href="/business"]')).toBeNull();
     });
 
     it('still hides Finance from that user when billing is off', async () => {
