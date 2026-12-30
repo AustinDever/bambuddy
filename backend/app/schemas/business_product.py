@@ -1,0 +1,33 @@
+"""Validated inputs and responses for the custom business catalog."""
+
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+class BusinessProductIn(BaseModel):
+    """Complete editable product data; money is represented in USD cents."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    sku: str = Field(min_length=1, max_length=64, pattern=r"^[A-Z0-9][A-Z0-9._-]*$")
+    name: str = Field(min_length=1, max_length=255)
+    description: str | None = Field(default=None, max_length=10000)
+    price_cents: int | None = Field(default=None, strict=True, ge=0, le=2147483647)
+    active: bool = Field(default=True, strict=True)
+
+    @field_validator("sku", mode="before")
+    @classmethod
+    def normalize_sku(cls, value: object) -> object:
+        # Canonicalize ASCII SKUs to make uniqueness independent of case.
+        if isinstance(value, str) and value.strip().isascii():
+            return value.strip().upper()
+        return value
+
+
+class BusinessProductResponse(BusinessProductIn):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    created_at: datetime
+    updated_at: datetime
