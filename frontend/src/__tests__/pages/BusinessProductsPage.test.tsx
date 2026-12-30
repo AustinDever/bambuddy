@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { render } from '../utils';
 import { server } from '../mocks/server';
-import { BusinessProductsPage, parsePriceCents } from '../../pages/BusinessProductsPage';
+import { BusinessProductsPage } from '../../pages/BusinessProductsPage';
+import { parsePriceCents } from '../../utils/businessPrice';
 import type { BusinessProduct, BusinessProductInput } from '../../api/client';
 
 const path = '/api/v1/business/products';
