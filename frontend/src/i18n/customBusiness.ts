@@ -1,0 +1,25 @@
+// Custom-fork strings use their own namespace so upstream locale parity stays intact.
+// English is the initial language; additional translations can be added independently.
+export default {
+  business: 'Business',
+  catalog: 'Product catalog',
+  addProduct: 'Add product',
+  editProduct: 'Edit product',
+  sku: 'SKU',
+  price: 'Selling price (USD)',
+  priceNotSet: 'Not set',
+  active: 'Active',
+  archived: 'Archived',
+  includeArchived: 'Include archived',
+  archive: 'Archive',
+  reactivate: 'Reactivate',
+  searchProducts: 'Search by product name, SKU or description',
+  empty: 'No products found.',
+  firstProduct: 'Add your first product to get started.',
+  page: 'Page {{page}}',
+  invalidSku: 'Use 1–64 letters, numbers, periods, underscores or hyphens, starting with a letter or number.',
+  invalidPrice: 'Enter a nonnegative price with up to two decimal places.',
+  invalidName: 'Enter a product name.',
+  saveFailed: 'Unable to save product.',
+  saved: 'Product saved.',
+};
