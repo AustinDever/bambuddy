@@ -55,6 +55,12 @@ describe('locale loading', () => {
     expect(i18n.t('nav.printers')).not.toBe(en.nav.printers);
   });
 
+  it('falls back to English for the custom business namespace', async () => {
+    await i18n.changeLanguage('de');
+    expect(i18n.t('customBusiness:catalog')).toBe('Product catalog');
+    expect(i18n.t('nav.printers')).toBe(de.nav.printers);
+  });
+
   it('maps a browser region to its supported language', async () => {
     await i18n.changeLanguage('de-AT');
 

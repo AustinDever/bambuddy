@@ -25,7 +25,7 @@ convention. Keep authentication enabled on any installation with business data.
 
 | Method | Path suffix | Purpose |
 | --- | --- | --- |
-| GET | (none) | List active products (offset, limit, include_archived) |
+| GET | (none) | List active products (search, offset, limit, include_archived) |
 | POST | (none) | Add a product |
 | GET | /{id} | Retrieve a product, including archived products |
 | PUT | /{id} | Replace editable fields; set active=false to archive |
@@ -34,6 +34,12 @@ No existing tables are modified. The new custom_business_products table is
 created by Bambuddy's normal SQLAlchemy startup initialization. Take an
 application/database backup before installing this version.
 
-The next increment will expose these operations in the web interface, then add
-business settings and profitability inputs. The API is an internal development
-interface for now and does not yet provide order/inventory or shipping logic.
+## Web interface
+
+Open **Business** in the sidebar. Administrators can search by SKU, name or
+description, create and edit products, set a USD selling price, and archive
+or reactivate products. A blank price is not set. Include archived products
+using the checkbox. Results are paginated on the server, 25 at a time.
+The fork-specific interface initially uses English; upstream translations are
+unchanged. The API does not yet provide order/inventory or shipping logic.
+Business settings and profitability inputs are the next increment.

@@ -110,3 +110,24 @@ async def test_access_requires_admin_when_auth_enabled(async_client, db_session)
     headers = {"Authorization": f"Bearer {admin}"}
     assert (await async_client.post(BASE, json=PRODUCT, headers=headers)).status_code == 201
     assert (await async_client.get(BASE, headers=headers)).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_catalog_search_and_pagination(async_client):
+    for product in (
+        PRODUCT,
+        {**PRODUCT, "sku": "wrench-001", "name": "Wrench holder", "description": "Tool tray"},
+        {**PRODUCT, "sku": "wrench-002", "name": "Archived wrench", "active": False},
+    ):
+        response = await async_client.post(BASE, json=product)
+        assert response.status_code == 201, response.text
+
+    found = await async_client.get(BASE, params={"search": "WRENCH"})
+    assert [item["sku"] for item in found.json()] == ["WRENCH-001"]
+    found = await async_client.get(BASE, params={"search": "tool tray"})
+    assert [item["sku"] for item in found.json()] == ["WRENCH-001"]
+
+    found = await async_client.get(BASE, params={"search": "wrench", "include_archived": True, "limit": 1, "offset": 1})
+    assert [item["sku"] for item in found.json()] == ["WRENCH-002"]
+    found = await async_client.get(BASE, params={"search": "%"})
+    assert found.json() == []

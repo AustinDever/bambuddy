@@ -1,7 +1,7 @@
 """Custom business product catalog, separate from Bambuddy's print inventory."""
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -41,11 +41,21 @@ async def list_products(
     include_archived: bool = False,
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=100, ge=1, le=500),
+    search: str = Query(default="", max_length=255),
 ):
     """List active products by SKU; archived products are opt-in."""
     query = select(BusinessProduct)
     if not include_archived:
         query = query.where(BusinessProduct.active.is_(True))
+    needle = search.strip().lower()
+    if needle:
+        query = query.where(
+            or_(
+                func.lower(BusinessProduct.sku).contains(needle, autoescape=True),
+                func.lower(BusinessProduct.name).contains(needle, autoescape=True),
+                func.lower(BusinessProduct.description).contains(needle, autoescape=True),
+            )
+        )
     result = await db.execute(query.order_by(BusinessProduct.sku).offset(offset).limit(limit))
     return list(result.scalars().all())
 

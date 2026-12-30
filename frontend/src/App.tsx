@@ -25,6 +25,7 @@ const StatsPage = lazyPage(() => import('./pages/StatsPage'), 'StatsPage');
 const SettingsPage = lazyPage(() => import('./pages/SettingsPage'), 'SettingsPage');
 const ConnectSlicerPage = lazyPage(() => import('./pages/ConnectSlicerPage'), 'ConnectSlicerPage');
 const FinancePage = lazyPage(() => import('./pages/FinancePage'), 'FinancePage');
+const BusinessProductsPage = lazyPage(() => import('./pages/BusinessProductsPage'), 'BusinessProductsPage');
 const ProfilesPage = lazyPage(() => import('./pages/ProfilesPage'), 'ProfilesPage');
 const MaintenancePage = lazyPage(() => import('./pages/MaintenancePage'), 'MaintenancePage');
 const ProjectsPage = lazyPage(() => import('./pages/ProjectsPage'), 'ProjectsPage');
@@ -169,6 +170,12 @@ export function PermissionRoute({ permission, children }: { permission: string |
   return <>{children}</>;
 }
 
+// The parent ProtectedRoute waits for authentication before entering this guard.
+function BusinessCatalogRoute({ children }: { children: React.ReactNode }) {
+  const { isAdmin } = useAuth();
+  return isAdmin ? <>{children}</> : <Navigate to="/" replace />;
+}
+
 function SetupRoute({ children }: { children: React.ReactNode }) {
   const { authEnabled, loading } = useAuth();
   const { t } = useTranslation();
@@ -254,6 +261,7 @@ function App() {
                   <Route path="stats" element={<StatsPage />} />
                   <Route path="profiles" element={<ProfilesPage />} />
                   <Route path="finance" element={<PermissionRoute permission="cost_centers:read_own"><FinancePage /></PermissionRoute>} />
+                  <Route path="business" element={<BusinessCatalogRoute><BusinessProductsPage /></BusinessCatalogRoute>} />
                   <Route path="maintenance" element={<MaintenancePage />} />
                   <Route path="projects" element={<ProjectsPage />} />
                   <Route path="projects/:id" element={<ProjectDetailPage />} />

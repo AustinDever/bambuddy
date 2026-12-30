@@ -10723,3 +10723,35 @@ export const sponsorPromptApi = {
       body: JSON.stringify({ milestone }),
     }),
 };
+
+/** Custom-fork business catalog; monetary values are exact integer USD cents. */
+export interface BusinessProductInput {
+  sku: string;
+  name: string;
+  description: string | null;
+  price_cents: number | null;
+  active: boolean;
+}
+
+export interface BusinessProduct extends BusinessProductInput {
+  id: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export const businessProductsApi = {
+  list: ({ search, includeArchived, offset, limit }: {
+    search: string; includeArchived: boolean; offset: number; limit: number;
+  }) => {
+    const params = new URLSearchParams({
+      search, include_archived: String(includeArchived), offset: String(offset), limit: String(limit),
+    });
+    return request<BusinessProduct[]>(`/business/products?${params.toString()}`);
+  },
+  create: (data: BusinessProductInput) => request<BusinessProduct>('/business/products', {
+    method: 'POST', body: JSON.stringify(data),
+  }),
+  replace: (id: number, data: BusinessProductInput) => request<BusinessProduct>(`/business/products/${id}`, {
+    method: 'PUT', body: JSON.stringify(data),
+  }),
+};
