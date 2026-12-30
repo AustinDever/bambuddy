@@ -121,7 +121,7 @@ jobs:
             sleep 2
           done
           curl --fail --silent --show-error --max-time 5 http://127.0.0.1:18000/health
-          test "$(docker exec bb-ci-db psql -U bambuddy -d bambuddy -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('users','printers','projects');")" = 3
+          test "$(docker exec bb-ci-db psql -U bambuddy -d bambuddy -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('users','printers','projects','custom_business_products');")" = 4
       - name: Publish tested image to GHCR
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
