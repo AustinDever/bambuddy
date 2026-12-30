@@ -21,6 +21,7 @@ NOT_A_ROW_UPDATE = {
     "CostCenterBudgetUpdateRequest": "replaces the budget rows as a whole",
     "AmsLabelBody": "upserts a label, every field required",
     "LabelTemplateIn": "replaces a saved label template as a whole, every field required",
+    "BusinessProductIn": "full replacement; required non-null SKU, name and active reject explicit null with 422",
     "LinkTagRequest": "links a tag through its own rules",
     "ThreeDfpSpoolLinkBody": "null deletes the 3DFP link row (#2981); no column is ever set to null",
     "ShoppingListItemStatusUpdate": "one required field",
