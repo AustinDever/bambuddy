@@ -1,0 +1,27 @@
+"""Product catalog for the custom business module."""
+
+from datetime import datetime
+
+from sqlalchemy import Boolean, CheckConstraint, DateTime, Integer, String, Text, func
+from sqlalchemy.orm import Mapped, mapped_column
+
+from backend.app.core.database import Base
+
+
+class BusinessProduct(Base):
+    """A sellable product, independent of a print project or filament spool."""
+
+    __tablename__ = "custom_business_products"
+    __table_args__ = (
+        CheckConstraint("price_cents >= 0", name="ck_custom_business_products_price_nonnegative"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    sku: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(255))
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # USD cents: None means no selling price set; zero is a genuine zero price.
+    price_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
