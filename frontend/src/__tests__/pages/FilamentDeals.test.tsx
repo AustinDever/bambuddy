@@ -15,12 +15,12 @@ const entry = {
   averages: {}, history: [], checked: '2026-12-31T12:00:00Z',
 };
 
-async function openBoard(automatic = false) {
+async function openBoard(automatic = false, stale = true) {
   const instance = createInstance();
   await instance.init({ lng: 'en', resources: { en: { customBusiness } } });
   const user = userEvent.setup();
   vi.spyOn(filamentDealsApi, 'list').mockResolvedValue({
-    items: [entry, { ...entry, id: 2, color: 'Red', count: null, per_kg: null, stale: true }],
+    items: [entry, { ...entry, id: 2, color: 'Red', count: null, per_kg: null, stale }],
     internal: true, usd: true, configured: automatic, provider: automatic ? 'Polymaker US' : null, hours: 12,
   });
   const save = vi.spyOn(filamentDealsApi, 'save').mockResolvedValue({});
@@ -34,6 +34,15 @@ async function openBoard(automatic = false) {
 
 describe('Filament Deals', () => {
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+  it('labels the verified weight in the Business namespace and preserves known grams', async () => {
+    const { user } = await openBoard(true, false);
+    const row = within(screen.getAllByRole('article').find(el => el.textContent?.includes('Red'))!);
+    await user.click(row.getByText('Confirm verified pack details', { selector: 'summary' }));
+    const weight = row.getByRole('spinbutton', { name: 'Net grams per spool' }) as HTMLInputElement;
+    expect(weight.value).toBe('500');
+    expect(weight.readOnly).toBe(true);
+  });
 
   it('requests a provider refresh without submitting prices or store URLs', async () => {
     const { user, save } = await openBoard(true);

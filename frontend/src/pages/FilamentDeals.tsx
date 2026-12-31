@@ -241,7 +241,7 @@ function DealBoard() {
       {item.per_kg == null && !item.stale && <details><summary className="cursor-pointer">{t('fdVerify')}</summary>
         <form className={grid} onSubmit={e => submit(e, '/' + item.id + '/verify', item)}>
           <label>{t('fdCount')}<input className={field} name="count" type="number" min="1" max="1000" required readOnly={item.count != null} defaultValue={item.count ?? ''} /></label>
-          <label>{t('fdFields.grams')}<input className={field} name="grams" type="number" min="1" max="50000" required readOnly={item.grams != null} defaultValue={item.grams ?? ''} /></label>
+          <label>{t('customBusiness:fdFields.grams')}<input className={field} name="grams" type="number" min="1" max="50000" required readOnly={item.grams != null} defaultValue={item.grams ?? ''} /></label>
           <button className={action}>{t('fdVerify')}</button>
         </form>
       </details>}
