@@ -44,3 +44,16 @@ class CostDefaults(IgnoresNullForRequiredColumns):
     labor_hour_cents: int | None = Field(strict=True, ge=0, le=2147483647)
     wear_hour_cents: int | None = Field(strict=True, ge=0, le=2147483647)
     packaging_order_cents: int | None = Field(strict=True, ge=0, le=2147483647)
+
+
+class ProductFileIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    file_id: int = Field(strict=True, gt=0, le=2147483647)
+    plate_index: int | None = Field(default=None, strict=True, ge=0, le=2147483647)
+    quantity: int = Field(strict=True, gt=0, le=2147483647)
+
+
+class ProductFileResponse(ProductFileIn):
+    id: int
+    filename: str

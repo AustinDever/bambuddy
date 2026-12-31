@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, Integer, String, Text, func
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.app.core.database import Base
@@ -37,3 +37,20 @@ class BusinessCostDefaults(Base):
     labor_hour_cents: Mapped[int | None] = mapped_column(Integer)
     wear_hour_cents: Mapped[int | None] = mapped_column(Integer)
     packaging_order_cents: Mapped[int | None] = mapped_column(Integer)
+
+
+class BusinessProductFile(Base):
+    """One file or plate needed to produce one unit of a product."""
+
+    __tablename__ = "custom_business_product_files"
+    __table_args__ = (
+        UniqueConstraint("product_id", "file_id", "plate_index", name="uq_business_product_file_plate"),
+        CheckConstraint("quantity > 0 AND plate_index >= -1", name="ck_business_product_file_values"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("custom_business_products.id", ondelete="CASCADE"))
+    file_id: Mapped[int] = mapped_column(ForeignKey("library_files.id", ondelete="CASCADE"), index=True)
+    # A non-null key keeps whole-file links unique on both SQLite and PostgreSQL.
+    plate_index: Mapped[int] = mapped_column(Integer, default=-1)
+    quantity: Mapped[int] = mapped_column(Integer)

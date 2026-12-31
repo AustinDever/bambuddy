@@ -58,11 +58,26 @@ Startup creates custom_business_cost_defaults, a single-row table on SQLite
 and PostgreSQL. Include it in full database backups. Rolling back the image
 leaves this additive table unused. Verify saved amounts after restoring.
 
+## Product file links
+
+Administrators with library read access can GET or POST
+`/api/v1/business/products/{id}/files`. Send a library file ID and the
+positive integer quantity required per product, for example
+`{"file_id":42,"quantity":2,"plate_index":1}`. Omit plate_index for a
+whole file. Use the actual index from the library plate list. The server
+checks plate existence when linking. Recheck links after replacing a file.
+
+DELETE `/api/v1/business/products/{id}/files/{link_id}` removes only the
+association. To change quantity, remove and re-add the link. Trashed files
+stay hidden until restored. Include custom_business_product_files in backups.
+Linking never queues prints or adjusts stock.
+
 ## Custom development checklist
 
 - [x] Catalog API (#3) and catalog interface (#4).
-- [x] Shop-wide cost settings (this change).
-- [ ] Link products to accessible library files and plates with quantities.
+- [x] Shop-wide cost settings (#5).
+- [x] API for linking accessible library files and plates with quantities.
+- [ ] Product file and plate selector in the catalog interface.
 - [ ] Finished stock adjustments and movement history.
 - [ ] Profitability calculator, per-product defaults and manual freight.
 - [ ] EasyPost quote-only integration and parcel templates.
