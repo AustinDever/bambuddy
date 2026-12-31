@@ -11,12 +11,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.orm.exc import StaleDataError
 
-from backend.app.core.auth import RequireAdminIfAuthEnabled, require_admin_if_auth_enabled
+from backend.app.core.auth import RequireAdminIfAuthEnabled
 from backend.app.core.database import Base, get_db
 from backend.app.models.business_product import BusinessProduct, StockMovement
 from backend.app.schemas.not_null import IgnoresNullForRequiredColumns
 
-router = APIRouter(prefix="/sales", dependencies=[RequireAdminIfAuthEnabled()])
+sales_admin = RequireAdminIfAuthEnabled()
+router = APIRouter(prefix="/sales", dependencies=[sales_admin])
 DB = Annotated[AsyncSession, Depends(get_db, scope="function")]
 Money = Annotated[int, Field(strict=True, ge=0, le=2147483647)]
 Key = Annotated[int, Field(strict=True, gt=0, le=2147483647)]
@@ -164,7 +165,7 @@ async def create_order(data: OrderIn, db: DB):
 
 
 @router.post("/orders/{key}")
-async def change_order(key: PathKey, data: Change, db: DB):
+async def change_order(key: PathKey, data: Change, db: DB, actor=sales_admin):
     row = await current(db, Sale, key, data.revision)
     allowed = {"open": {"allocate", "cancel"}, "production": {"allocate", "cancel"},
                "ready": {"ship", "cancel"}, "shipped": {"complete"}}
