@@ -10723,3 +10723,151 @@ export const sponsorPromptApi = {
       body: JSON.stringify({ milestone }),
     }),
 };
+
+/** Custom-fork business catalog; monetary values are exact integer USD cents. */
+export interface BusinessProductInput {
+  sku: string;
+  name: string;
+  description: string | null;
+  price_cents: number | null;
+  active: boolean;
+}
+
+export interface BusinessProduct extends BusinessProductInput {
+  id: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BusinessQrLabel {
+  kind: 'product' | 'order' | 'stock';
+  target_id: number;
+  token: string;
+  value: string;
+  svg: string;
+  label: string;
+}
+
+export interface BusinessQrScan {
+  kind: BusinessQrLabel['kind'];
+  target_id: number;
+  label: string;
+  sku: string | null;
+  status: string | null;
+  balance: number | null;
+}
+
+export const filamentDealsApi = {
+  list: <T>() => request<T>('/business/products/deals'),
+  save: (path: string, method: 'PUT' | 'POST', data: object) =>
+    request<unknown>(`/business/products/deals${path}`, { method, body: JSON.stringify(data) }),
+};
+
+export const qrApi = {
+  label: (kind: BusinessQrLabel['kind'], targetId: number) =>
+    request<BusinessQrLabel>(`/business/qr/${kind}/${targetId}`),
+  resolve: (token: string) =>
+    request<BusinessQrScan>('/business/qr/resolve', { method: 'POST', body: JSON.stringify({ token }) }),
+};
+
+export const businessProductsApi = {
+  list: ({ search, includeArchived, offset, limit }: {
+    search: string; includeArchived: boolean; offset: number; limit: number;
+  }) => {
+    const params = new URLSearchParams({
+      search, include_archived: String(includeArchived), offset: String(offset), limit: String(limit),
+    });
+    return request<BusinessProduct[]>(`/business/products?${params.toString()}`);
+  },
+  create: (data: BusinessProductInput) => request<BusinessProduct>('/business/products', {
+    method: 'POST', body: JSON.stringify(data),
+  }),
+  replace: (id: number, data: BusinessProductInput) => request<BusinessProduct>(`/business/products/${id}`, {
+    method: 'PUT', body: JSON.stringify(data),
+  }),
+};
+
+export interface BusinessCostDefaults {
+  labor_hour_cents: number | null;
+  wear_hour_cents: number | null;
+  packaging_order_cents: number | null;
+}
+
+export const businessDefaultsApi = {
+  get: () => request<BusinessCostDefaults>('/business/products/defaults'),
+  replace: (data: BusinessCostDefaults) => request<BusinessCostDefaults>('/business/products/defaults', {
+    method: 'PUT', body: JSON.stringify(data),
+  }),
+};
+
+interface ComponentLink {
+  file_id: number;
+  plate_index: number | null;
+  quantity: number;
+}
+
+interface StockChange {
+  delta: number;
+  reason: string;
+}
+
+interface Movement extends StockChange {
+  revision: number;
+  balance: number;
+  created_at: string;
+  actor_id: number | null;
+}
+
+export const productDetailsApi = {
+  choices: (id: number, search: string, offset: number) =>
+    request<{ id: number; filename: string }[]>(`/business/products/${id}/choices?${new URLSearchParams({ search, offset: String(offset) })}`),
+  links: (id: number) =>
+    request<(ComponentLink & { id: number; filename: string })[]>(`/business/products/${id}/files`),
+  link: (id: number, data: ComponentLink) =>
+    request<ComponentLink>(`/business/products/${id}/files`, { method: 'POST', body: JSON.stringify(data) }),
+  unlink: (id: number, linkId: number) =>
+    request<void>(`/business/products/${id}/files/${linkId}`, { method: 'DELETE' }),
+  stock: (id: number, before?: number) =>
+    request<{ balance: number; revision: number; movements: Movement[] }>(
+      `/business/products/${id}/stock${before ? '?before=' + before : ''}`
+    ),
+  adjust: (id: number, data: StockChange & { expected_revision: number }) =>
+    request<Movement>(`/business/products/${id}/stock`, { method: 'POST', body: JSON.stringify(data) }),
+};
+
+type SavedEstimate = import('../utils/profitability').EstimateRecord;
+
+export const estimateApi = {
+  get: (id: number) => request<SavedEstimate | null>(`/business/products/${id}/estimate`),
+  save: (id: number, data: SavedEstimate) =>
+    request<SavedEstimate>(`/business/products/${id}/estimate`, { method: 'PUT', body: JSON.stringify(data) }),
+};
+
+export interface Parcel {
+  length: number;
+  width: number;
+  height: number;
+  weight: number;
+}
+
+export interface ShippingRate {
+  carrier: string;
+  service: string;
+  cents: number;
+  days: number | null;
+  mode: 'test' | 'production';
+}
+
+type ParcelTemplate = Parcel & { name: string; id: number };
+type Destination = { street1: string; city: string; state: string; zip: string; residential: boolean };
+const shippingPath = '/business/products/shipping';
+export const shippingApi = {
+  settings: () => request<{ configured: boolean; templates: ParcelTemplate[] }>(shippingPath + '/templates'),
+  create: (data: Parcel & { name: string }) =>
+    request<ParcelTemplate>(shippingPath + '/templates', { method: 'POST', body: JSON.stringify(data) }),
+  remove: (id: number) => request<void>(shippingPath + '/templates/' + id, { method: 'DELETE' }),
+  quote: (parcel: Parcel, destination: Destination) =>
+    request<ShippingRate[]>(shippingPath + '/quotes', {
+      method: 'POST', body: JSON.stringify({ parcel, destination }),
+    }),
+};

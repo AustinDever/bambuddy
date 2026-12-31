@@ -6,6 +6,7 @@ import { recoverFromMissingChunk } from '../utils/lazyPage';
 // English is bundled: it is the fallback for every missing key. The other
 // languages are separate files, and only the one in use is loaded (#3175).
 import en from './locales/en';
+import customBusinessEn from './customBusiness';
 
 const LOCALE_LOADERS: Record<string, () => Promise<{ default: ResourceLanguage }>> = {
   cs: () => import('./locales/cs'),
@@ -64,7 +65,11 @@ export function withPluralForms(resources: ResourceLanguage, language: string): 
 export const localeBackend: BackendModule = {
   type: 'backend',
   init() {},
-  read(language, _namespace, callback) {
+  read(language, namespace, callback) {
+    if (namespace === 'customBusiness') {
+      callback(null, language === 'en' ? customBusinessEn : {});
+      return;
+    }
     const load = LOCALE_LOADERS[language];
     if (!load) {
       callback(null, {});
@@ -100,7 +105,9 @@ export const i18nReady = i18n
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
-    resources: { en: { translation: en } },
+    resources: { en: { translation: en, customBusiness: customBusinessEn } },
+    ns: ['translation', 'customBusiness'],
+    defaultNS: 'translation',
     // Load every other language through localeBackend.
     partialBundledLanguages: true,
     fallbackLng: 'en',
