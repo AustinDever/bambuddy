@@ -11,7 +11,7 @@ import qrcode
 from qrcode.image.svg import SvgImage
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, UniqueConstraint, select
+from sqlalchemy import CheckConstraint, DateTime, Integer, String, UniqueConstraint, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -33,7 +33,7 @@ class BusinessQrCode(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     target_type: Mapped[str] = mapped_column(String(20))
-    target_id: Mapped[int] = mapped_column(ForeignKey("custom_business_products.id"), index=True)
+    target_id: Mapped[int] = mapped_column(Integer, index=True)
     token: Mapped[str] = mapped_column(String(80), unique=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(UTC).replace(tzinfo=None))
 
