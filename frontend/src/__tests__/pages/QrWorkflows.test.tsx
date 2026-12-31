@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { render } from '../utils';
@@ -7,6 +7,8 @@ import { QrLabel } from '../../pages/QrLabel';
 import { QrNavigator } from '../../pages/QrNavigator';
 
 describe('business QR workflows', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
   it('renders an opaque product label and supports printing', async () => {
     vi.spyOn(client.qrApi, 'label').mockResolvedValue({
       kind: 'product', target_id: 4, token: 'opaque-token-value-123456',
@@ -17,6 +19,23 @@ describe('business QR workflows', () => {
     await userEvent.setup().click(screen.getByText('QR product'));
     expect(await screen.findByText('/api/v1/business/qr/scan/opaque-token-value-123456')).toBeTruthy();
     expect(screen.getByText('Print label')).toBeTruthy();
+  });
+
+  it('accepts the printed scanner path and the same token entered by hand', async () => {
+    const token = 'opaque-token-value-123456';
+    const resolve = vi.spyOn(client.qrApi, 'resolve').mockResolvedValue({
+      kind: 'stock', target_id: 4, label: 'Widget inventory', sku: 'W4', status: null, balance: 0,
+    });
+    render(<QrNavigator />);
+    const user = userEvent.setup();
+    const input = screen.getByLabelText('Scan or enter an internal QR token');
+    for (const value of ['/api/v1/business/qr/scan/' + token, token]) {
+      await user.clear(input);
+      await user.type(input, value + '{Enter}');
+      expect(await screen.findByRole('status')).toHaveTextContent('0 on hand');
+      expect(resolve).toHaveBeenLastCalledWith(token);
+    }
+    expect(resolve).toHaveBeenCalledTimes(2);
   });
 
   it('reports an unknown manually entered token', async () => {
