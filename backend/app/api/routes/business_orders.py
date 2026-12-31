@@ -155,7 +155,7 @@ async def create_order(data: OrderIn, db: DB):
         if not product or not product.active:
             raise HTTPException(409, "Select active products only")
         line.update(name=product.name, sku=product.sku, allocated=0)
-    row = Sale(customer_id=customer.id, snapshot=snapshot)
+    row = Sale(customer_id=customer.id, snapshot=snapshot, status='open')
     db.add(row)
     return summary(await save(db, row))
 
