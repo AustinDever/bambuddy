@@ -187,3 +187,34 @@ describe('Product components and stock', () => {
     expect(screen.getByText(/User #3/)).toBeInTheDocument();
   });
 });
+
+it('previews and saves product costs without changing the listing price', async () => {
+  const user = userEvent.setup();
+  const items = mockCatalog([sample]);
+  let saved: unknown = null;
+  server.use(
+    http.get(path + '/defaults', () => HttpResponse.json({
+      wear_hour_cents: 50, labor_hour_cents: 1800, packaging_order_cents: 100,
+    })),
+    http.get(path + '/1/estimate', () => HttpResponse.json(null)),
+    http.put(path + '/1/estimate', async ({ request }) => {
+      const body = await request.json() as { inputs: Record<string, unknown> };
+      saved = body.inputs;
+      return HttpResponse.json({ revision: 1, inputs: body.inputs });
+    }),
+  );
+  render(<BusinessProductsPage />);
+  await user.click(await screen.findByRole('button', { name: 'Profitability' }));
+  await user.type(await screen.findByLabelText(/Material including waste/), '100');
+  await user.type(screen.getByLabelText(/Blended filament/), '20');
+  await user.type(screen.getByLabelText(/Printer time/), '120');
+  await user.type(screen.getByLabelText(/Average power/), '100');
+  await user.type(screen.getByLabelText(/Electricity per/), '0.15');
+  await user.type(screen.getByLabelText(/Hands-on time/), '10');
+  await user.type(screen.getByLabelText(/Trial item price/), '22');
+  expect(screen.getByText('$14.97')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Save product costs' }));
+  await screen.findByText(/Product costs saved/);
+  expect(saved).toMatchObject({ kg_cents: 2000, kwh_mills: 150, wear_hour_cents: null });
+  expect(items()[0].price_cents).toBe(2499);
+});
