@@ -7,6 +7,7 @@ import { ProductDetails } from './ProductDetails';
 import { Profitability } from './Profitability';
 import { SalesPanel } from './SalesPanel';
 import { QrLabel } from './QrLabel';
+import { QrNavigator } from './QrNavigator';
 import { Button } from '../components/Button';
 import { Card, CardContent } from '../components/Card';
 import { useToast } from '../contexts/ToastContext';
@@ -227,6 +228,7 @@ export function BusinessProductsPage() {
         </Button>
       </div>
 
+      <QrNavigator />
       <CostSettings />
       <SalesPanel />
 
