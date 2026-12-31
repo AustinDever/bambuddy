@@ -148,7 +148,7 @@ function FinishedStock({ product }: { product: BusinessProduct }) {
               <input className={field} required maxLength={255} value={reason} disabled={adjust.isPending} onChange={e => setReason(e.target.value)} />
             </label>
             <Button size="sm" type="submit" disabled={!Number(delta) || !reason.trim() || adjust.isPending || adjust.isError || stock.isFetching || stock.isError}>
-              Adjust stock
+              {t('adjustStock')}
             </Button>
             {adjust.isError && <p role="alert">{adjust.error instanceof Error ? adjust.error.message : t('adjustFailed')} {t('retryStock')}</p>}
           </form>
