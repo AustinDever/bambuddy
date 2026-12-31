@@ -10739,6 +10739,31 @@ export interface BusinessProduct extends BusinessProductInput {
   updated_at: string;
 }
 
+export interface BusinessQrLabel {
+  kind: 'product' | 'order' | 'stock';
+  target_id: number;
+  token: string;
+  value: string;
+  svg: string;
+  label: string;
+}
+
+export interface BusinessQrScan {
+  kind: BusinessQrLabel['kind'];
+  target_id: number;
+  label: string;
+  sku: string | null;
+  status: string | null;
+  balance: number | null;
+}
+
+export const qrApi = {
+  label: (kind: BusinessQrLabel['kind'], targetId: number) =>
+    request<BusinessQrLabel>(`/business/qr/${kind}/${targetId}`),
+  resolve: (token: string) =>
+    request<BusinessQrScan>('/business/qr/resolve', { method: 'POST', body: JSON.stringify({ token }) }),
+};
+
 export const businessProductsApi = {
   list: ({ search, includeArchived, offset, limit }: {
     search: string; includeArchived: boolean; offset: number; limit: number;

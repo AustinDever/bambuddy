@@ -115,7 +115,7 @@ the product and verify both movements remain.
 - [x] EasyPost quote-only integration and parcel templates.
 - [ ] Protected customer records, manual orders and production workflow.
 - [ ] Confirmed fulfillment, recovery and manual external labels.
-- [ ] Internal QR navigation and printable labels.
+- [x] Internal QR navigation and printable labels.
 - [ ] Authorized Etsy and eBay imports with manual fallback.
 - [ ] Analytics.
 - [ ] End-to-end tests and verified deployment and recovery guide.
@@ -224,6 +224,12 @@ from the finished ledger. Production shows remaining units to make. Record
 new finished units in stock and allocate again. Confirm cancellation returns
 only allocated units once. A ready order can be marked shipped and completed
 without another deduction. No automatic print jobs or marketplace changes.
+
+## Phase 6 · QR product, order and inventory labels
+
+Each product, order and finished-inventory record can generate one stable QR label from Business. The QR contains only a random opaque token and a relative Bambuddy API path. It never embeds a SKU, customer name, address, order detail, credential or secret. The server stores the token mapping in custom_business_qr_codes and requires the normal administrator rule when authentication is enabled.
+
+Use the QR button beside a product or order to open a printable SVG label. The inventory button uses the same product's stock ledger. Print preview should show only the selected label. Check it before printing and disable browser headers and footers. Printing is a local browser action and does not start a print job. Scan with a trusted internal Bambuddy session, or paste the token into Business → QR navigation. The resolver returns only the minimum internal record summary. Invalid, malformed, unknown or missing-target tokens fail safely. Keep backups of custom_business_qr_codes with the catalog database. Rotating a token is not automatic, so revoke access to an installation or restore a backup if a label is exposed.
 
 ## Phase 5 · Shipping and fulfillment
 

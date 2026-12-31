@@ -6,6 +6,8 @@ import { businessDefaultsApi, businessProductsApi, type BusinessCostDefaults, ty
 import { ProductDetails } from './ProductDetails';
 import { Profitability } from './Profitability';
 import { SalesPanel } from './SalesPanel';
+import { QrLabel } from './QrLabel';
+import { QrNavigator } from './QrNavigator';
 import { Button } from '../components/Button';
 import { Card, CardContent } from '../components/Card';
 import { useToast } from '../contexts/ToastContext';
@@ -226,6 +228,7 @@ export function BusinessProductsPage() {
         </Button>
       </div>
 
+      <QrNavigator />
       <CostSettings />
       <SalesPanel />
 
@@ -297,6 +300,8 @@ export function BusinessProductsPage() {
                       onClick={() => setPricing(pricing === product.id ? null : product.id)}>
                       {t("profitability")}
                     </Button>
+                    <QrLabel kind="product" targetId={product.id} label="product" />
+                    <QrLabel kind="stock" targetId={product.id} label="inventory" />
                     <Button size="sm" variant="secondary" aria-expanded={expanded === product.id}
                       onClick={() => setExpanded(expanded === product.id ? null : product.id)}>
                       {t('filesStock')}
