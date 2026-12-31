@@ -291,7 +291,7 @@ export function BusinessProductsPage() {
                   <div className="flex flex-wrap gap-2">
                     <Button size="sm" variant="secondary" aria-expanded={expanded === product.id}
                       onClick={() => setExpanded(expanded === product.id ? null : product.id)}>
-                      Files &amp; stock
+                      {t('filesStock')}
                     </Button>
                     <Button size="sm" variant="secondary" disabled={editor !== null || save.isPending} onClick={() => openEditor(product)}>
                       <Pencil className="w-4 h-4" aria-hidden="true" />{t('translation:common.edit')}

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, productDetailsApi as details, type BusinessProduct } from '../api/client';
@@ -7,6 +8,7 @@ const field = 'block w-full rounded-lg border border-bambu-dark-tertiary bg-bamb
 const panel = 'min-w-0 space-y-3 rounded-lg bg-bambu-dark-tertiary/40 p-4';
 
 function Components({ id }: { id: number }) {
+  const { t } = useTranslation('customBusiness');
   const client = useQueryClient();
   const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
@@ -46,14 +48,14 @@ function Components({ id }: { id: number }) {
   });
   return (
     <section className={panel}>
-      <h3 className="font-semibold text-white">Components per product</h3>
-      {links.isLoading && <p>Loading links…</p>}
-      {links.isError && <p role="alert">Unable to read linked files. Check library access.</p>}
-      {links.data?.length === 0 && <p>No files linked yet.</p>}
+      <h3 className="font-semibold text-white">{t('components')}</h3>
+      {links.isLoading && <p>{t('loadingLinks')}</p>}
+      {links.isError && <p role="alert">{t('linksDenied')}</p>}
+      {links.data?.length === 0 && <p>{t('noLinks')}</p>}
       {links.data?.map(link => (
         <div key={link.id} className="flex flex-wrap items-center justify-between gap-2">
-          <span className="break-all">{link.quantity} × {link.filename} · {link.plate_index === null ? 'Whole file' : 'Plate ' + link.plate_index}</span>
-          <Button size="sm" variant="secondary" disabled={change.isPending} onClick={() => change.mutate(link.id)}>Unlink</Button>
+          <span className="break-all">{link.quantity} × {link.filename} · {link.plate_index === null ? t('wholeFile') : t('plateNumber', { index: link.plate_index })}</span>
+          <Button size="sm" variant="secondary" disabled={change.isPending} onClick={() => change.mutate(link.id)}>{t('unlink')}</Button>
         </div>
       ))}
       <form className="space-y-2" onSubmit={event => {
@@ -61,43 +63,44 @@ function Components({ id }: { id: number }) {
         if (file && !change.isPending) change.mutate(null);
       }}>
         <fieldset className="min-w-0 space-y-2" disabled={change.isPending}>
-          <label className="block">Search library
+          <label className="block">{t('searchLibrary')}
             <input className={field} type="search" maxLength={255} value={search}
               onChange={e => { setSearch(e.target.value); setOffset(0); selectFile(0); }} />
           </label>
-          {choices.isError && <p role="alert">Could not load library files.</p>}
-          <label className="block">Library file
+          {choices.isError && <p role="alert">{t('choicesFailed')}</p>}
+          <label className="block">{t('libraryFile')}
             <select required className={field} value={file?.id ?? ''} onChange={e => selectFile(Number(e.target.value))}>
-              <option value="">{choices.isLoading ? 'Loading…' : files.length ? 'Choose a file' : 'No matches'}</option>
+              <option value="">{choices.isLoading ? t('loading') : files.length ? t('chooseFile') : t('noMatches')}</option>
               {files.map(item => <option key={item.id} value={item.id}>{item.filename} (#{item.id})</option>)}
             </select>
           </label>
-          {offset > 0 && <Button type="button" size="sm" variant="secondary" onClick={() => { setOffset(offset - 50); selectFile(0); }}>Previous files</Button>}
-          {choices.data?.length === 51 && <Button type="button" size="sm" variant="secondary" onClick={() => { setOffset(offset + 50); selectFile(0); }}>More files</Button>}
+          {offset > 0 && <Button type="button" size="sm" variant="secondary" onClick={() => { setOffset(offset - 50); selectFile(0); }}>{t('previousFiles')}</Button>}
+          {choices.data?.length === 51 && <Button type="button" size="sm" variant="secondary" onClick={() => { setOffset(offset + 50); selectFile(0); }}>{t('moreFiles')}</Button>}
           {file?.filename.toLowerCase().endsWith('.3mf') && (
-            <label className="block">Plate
+            <label className="block">{t('plateLabel')}
               <select className={field} value={plate} onChange={e => setPlate(e.target.value)}>
-                <option value="">Whole file</option>
-                {plates.data?.plates.map(p => <option key={p.index} value={p.index}>Plate {p.index} {p.name}</option>)}
+                <option value="">{t('wholeFile')}</option>
+                {plates.data?.plates.map(p => <option key={p.index} value={p.index}>{t('plateNumber', { index: p.index })} {p.name}</option>)}
               </select>
             </label>
           )}
-          {plates.isFetching && <p>Reading plates…</p>}
-          {plates.isError && <p role="alert">Cannot read plates. You can still link the whole file.</p>}
-          <label className="block">Quantity per product
+          {plates.isFetching && <p>{t('readingPlates')}</p>}
+          {plates.isError && <p role="alert">{t('platesFailed')}</p>}
+          <label className="block">{t('quantity')}
             <input className={field} type="number" min={1} max={2147483647} required value={quantity} onChange={e => setQuantity(e.target.value)} />
           </label>
-          <Button type="submit" size="sm" disabled={!file || plates.isFetching}>Link file</Button>
+          <Button type="submit" size="sm" disabled={!file || plates.isFetching}>{t('linkFile')}</Button>
         </fieldset>
       </form>
-      {change.isError && <p role="alert">{change.error instanceof Error ? change.error.message : 'Could not update links.'}</p>}
-      <p>Unlink and link again to change a quantity. Linking never starts a print.</p>
+      {change.isError && <p role="alert">{change.error instanceof Error ? change.error.message : t('linkFailed')}</p>}
+      <p>{t('unlink')} and link again to change a quantity. Linking never starts a print.</p>
     </section>
   );
 }
 
 function FinishedStock({ product }: { product: BusinessProduct }) {
   const { id } = product;
+  const { t } = useTranslation('customBusiness');
   const client = useQueryClient();
   const [before, setBefore] = useState<number>();
   const [delta, setDelta] = useState('');
@@ -122,14 +125,14 @@ function FinishedStock({ product }: { product: BusinessProduct }) {
   return (
     <section className={panel}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold text-white">Finished stock</h3>
+        <h3 className="font-semibold text-white">{t('finishedStock')}</h3>
         <Button size="sm" variant="secondary" disabled={stock.isFetching || adjust.isPending}
-          onClick={() => { adjust.reset(); void stock.refetch(); }}>Refresh stock</Button>
+          onClick={() => { adjust.reset(); void stock.refetch(); }}>{t('refreshStock')}</Button>
       </div>
-      {stock.isLoading && <p>Loading stock…</p>}
-      {stock.isError && <p role="alert">Cannot load stock. Refresh to try again.</p>}
+      {stock.isLoading && <p>{t('loadingStock')}</p>}
+      {stock.isError && <p role="alert">{t('stockFailed')}</p>}
       {stock.data && <>
-        <p aria-live="polite" className="text-lg text-white">{stock.data.balance} on hand</p>
+        <p aria-live="polite" className="text-lg text-white">{t('onHand', { units: stock.data.balance })}</p>
         {product.active ? (
           <form className="space-y-2" onSubmit={event => {
             event.preventDefault();
@@ -137,31 +140,31 @@ function FinishedStock({ product }: { product: BusinessProduct }) {
               adjust.mutate(stock.data.revision);
             }
           }}>
-            <label className="block">Units to add (+) or remove (−)
+            <label className="block">{t('units')}
               <input className={field} type="number" required min={-stock.data.balance} max={2147483647 - stock.data.balance}
                 value={delta} disabled={adjust.isPending} onChange={e => setDelta(e.target.value)} />
             </label>
-            <label className="block">Reason
+            <label className="block">{t('reason')}
               <input className={field} required maxLength={255} value={reason} disabled={adjust.isPending} onChange={e => setReason(e.target.value)} />
             </label>
             <Button size="sm" type="submit" disabled={!Number(delta) || !reason.trim() || adjust.isPending || adjust.isError || stock.isFetching || stock.isError}>
               Adjust stock
             </Button>
-            {adjust.isError && <p role="alert">{adjust.error instanceof Error ? adjust.error.message : 'Could not confirm adjustment.'} Refresh stock and check history before retrying.</p>}
+            {adjust.isError && <p role="alert">{adjust.error instanceof Error ? adjust.error.message : t('adjustFailed')} {t('retryStock')}</p>}
           </form>
-        ) : <p>Reactivate this product to adjust stock.</p>}
-        <h4 className="font-semibold text-white">Movement history</h4>
-        {!last && <p>No movements recorded.</p>}
+        ) : <p>{t('archivedStock')}</p>}
+        <h4 className="font-semibold text-white">{t('history')}</h4>
+        {!last && <p>{t('noMovements')}</p>}
         <ol className="space-y-2">
           {stock.data.movements.map(m => (
             <li key={m.revision} className="break-words border-t border-bambu-dark-tertiary pt-2">
               <strong>{m.delta > 0 ? '+' : ''}{m.delta} → {m.balance}</strong> · {m.reason}
-              <div className="text-xs">#{m.revision} · {m.created_at.replace('T', ' ')} UTC · {m.actor_id === null ? 'Auth disabled' : 'User #' + m.actor_id}</div>
+              <div className="text-xs">#{m.revision} · {t('timestamp', { date: m.created_at.replace('T', ' ') })} · {m.actor_id === null ? t('authDisabled') : t('userNumber', { id: m.actor_id })}</div>
             </li>
           ))}
         </ol>
-        {before && <Button size="sm" variant="secondary" onClick={() => setBefore(undefined)}>Latest movements</Button>}
-        {last && last.revision > 1 && <Button size="sm" variant="secondary" onClick={() => setBefore(last.revision)}>Older movements</Button>}
+        {before && <Button size="sm" variant="secondary" onClick={() => setBefore(undefined)}>{t('latest')}</Button>}
+        {last && last.revision > 1 && <Button size="sm" variant="secondary" onClick={() => setBefore(last.revision)}>{t('older')}</Button>}
       </>}
     </section>
   );
