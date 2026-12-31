@@ -201,3 +201,26 @@ Verify that buyer shipping, inventory and catalog price remain unchanged.
 The catalog API exposes GET/POST /shipping/templates, DELETE
 /shipping/templates/{id} and POST /shipping/quotes under the products prefix.
 API measurements are integer hundredths of inches/ounces. Rates use USD cents.
+
+## Phase 4 · Customers and orders
+
+Back up first. Startup adds custom_business_customers and custom_business_orders.
+Enable authentication before storing contact and shipping information. The
+catalog admin rules apply to /sales/customers and /sales/orders. Protect
+backups as customer records. A previous image ignores these tables but still
+sees stock movements. Cancel outstanding allocations before downgrading or
+restore a consistent full backup.
+
+Open Business → Customers & orders. Add a customer, then choose New order.
+Select distinct SKUs and review unit costs. Saved estimates supply material,
+power, wear, labor and extras when available. Include waste manually. Enter
+packaging, fees and postage once per order. Profit is item sales plus buyer
+shipping less unit costs times quantities and these order expenses. Customer
+name, address and line details are frozen at creation. Cancel and recreate
+incorrect orders. Edit contact details under Customers for future orders.
+
+Test with two SKUs and limited stock. Allocate stock removes available units
+from the finished ledger. Production shows remaining units to make. Record
+new finished units in stock and allocate again. Confirm cancellation returns
+only allocated units once. A ready order can be marked shipped and completed
+without another deduction. No automatic print jobs or marketplace changes.

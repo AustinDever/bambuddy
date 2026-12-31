@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { businessDefaultsApi, businessProductsApi, type BusinessCostDefaults, type BusinessProduct, type BusinessProductInput } from '../api/client';
 import { ProductDetails } from './ProductDetails';
 import { Profitability } from './Profitability';
+import { SalesPanel } from './SalesPanel';
 import { Button } from '../components/Button';
 import { Card, CardContent } from '../components/Card';
 import { useToast } from '../contexts/ToastContext';
@@ -226,6 +227,7 @@ export function BusinessProductsPage() {
       </div>
 
       <CostSettings />
+      <SalesPanel />
 
       {editor !== null && (
         <ProductEditor
