@@ -269,6 +269,8 @@ async def test_estimate_revision_and_validation(async_client):
     for bad in ({"grams": -1}, {"watts": True}, {"margin_bps": 9000}, {"print_minutes": 0}, {"foo": 1}):
         assert (await async_client.put(url, json={"revision": 0, "inputs": {**inputs, **bad}})).status_code == 422
     data = {"revision": 0, "inputs": inputs}
+    assert (await async_client.put(url, json={**data, "revision": None})).status_code == 422
+    assert (await async_client.put(url, json={**data, "inputs": None})).status_code == 422
     assert (await async_client.put(url, json=data)).json() == {**data, "revision": 1}
     assert (await async_client.put(url, json=data)).status_code == 409
     data["revision"] = 1

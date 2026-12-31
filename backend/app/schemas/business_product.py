@@ -115,7 +115,8 @@ class EstimateInputs(BaseModel):
     margin_bps: int = Field(ge=0, lt=10000)
 
 
-class EstimateRecord(BaseModel):
+class EstimateRecord(IgnoresNullForRequiredColumns):
+    __orm_table__ = "custom_business_estimates"
     model_config = ConfigDict(extra="forbid", strict=True)
 
     revision: int = Field(ge=0, lt=2147483647)
