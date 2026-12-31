@@ -20,6 +20,7 @@ router = APIRouter(prefix="/sales", dependencies=[RequireAdminIfAuthEnabled()])
 DB = Annotated[AsyncSession, Depends(get_db, scope="function")]
 Money = Annotated[int, Field(strict=True, ge=0, le=2147483647)]
 Key = Annotated[int, Field(strict=True, gt=0, le=2147483647)]
+PathKey = Annotated[int, Field(gt=0, le=2147483647)]
 
 
 class Customer(Base):
@@ -99,7 +100,7 @@ async def save(db: AsyncSession, row):
     return row
 
 
-async def current(db: AsyncSession, model, key: Key, revision: int | None = None):
+async def current(db: AsyncSession, model, key: PathKey, revision: int | None = None):
     row = await db.get(model, key)
     if row is None:
         raise HTTPException(404, "Record not found")
