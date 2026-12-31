@@ -14,6 +14,7 @@ from sqlalchemy.orm.exc import StaleDataError
 from backend.app.core.auth import RequireAdminIfAuthEnabled
 from backend.app.core.database import Base, get_db
 from backend.app.models.business_product import BusinessProduct, StockMovement
+from backend.app.schemas.not_null import IgnoresNullForRequiredColumns
 
 router = APIRouter(prefix="/sales")
 DB = Annotated[AsyncSession, Depends(get_db, scope="function")]
@@ -56,7 +57,8 @@ class CustomerIn(Input):
     notes: str = Field(default="", max_length=1000)
 
 
-class EditCustomer(Input):
+class EditCustomer(IgnoresNullForRequiredColumns):
+    __orm_table__ = "custom_business_customers"
     revision: Key
     name: str | None = Field(default=None, min_length=1, max_length=150)
     contact: str | None = Field(default=None, max_length=255)
