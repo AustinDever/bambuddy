@@ -94,6 +94,7 @@ async def test_external_fulfillment(async_client):
     pdf = b"%PDF-1.4\n%%EOF"
     data = dict(revision=2, source="Etsy", carrier="USPS", tracking="T1", status="Label created", actual=601)
     assert (await client.put(url + "/shipment", json={**data, "pdf": "abc"})).status_code == 422
+    assert (await client.put(url + "/shipment", json={**data, "actual": None})).status_code == 422
     data["pdf"] = base64.b64encode(pdf).decode()
     response = await client.put(url + "/shipment", json=data)
     assert response.status_code == 200, response.text

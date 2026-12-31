@@ -12,6 +12,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from backend.app.api.routes.business_orders import DB, Input, Key, Money, PathKey, Sale, current, save, summary
 from backend.app.core.auth import RequireAdminIfAuthEnabled
 from backend.app.core.database import Base
+from backend.app.schemas.not_null import IgnoresNullForRequiredColumns
 from backend.app.services import business_labels as labels
 from backend.app.services.business_shipping import Parcel
 
@@ -30,7 +31,8 @@ class Version(Input):
     revision: Key
 
 
-class Manual(Version):
+class Manual(Version, IgnoresNullForRequiredColumns):
+    __orm_table__ = "custom_business_orders"
     source: Literal["Etsy", "eBay", "Pirate Ship", "Other"]
     carrier: str = Field(min_length=1, max_length=80)
     service: str = Field(default="", max_length=100)
