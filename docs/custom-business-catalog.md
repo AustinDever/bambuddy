@@ -42,4 +42,32 @@ or reactivate products. A blank price is not set. Include archived products
 using the checkbox. Results are paginated on the server, 25 at a time.
 The fork-specific interface initially uses English; upstream translations are
 unchanged. The API does not yet provide order/inventory or shipping logic.
-Business settings and profitability inputs are the next increment.
+
+## Business settings
+
+Open **Business → Business settings** to save shop-wide labor per hour,
+machine wear per print hour and packaging per order. Blank clears an estimate.
+Zero explicitly records no cost. These estimates do not change selling prices
+or calculate profit yet.
+
+GET and PUT /api/v1/business/products/defaults share catalog access controls.
+PUT replaces all three fields (labor_hour_cents, wear_hour_cents,
+packaging_order_cents). Each accepts null or an integer from 0 to 2147483647
+in USD cents. A new installation returns null for all three until first save.
+Startup creates custom_business_cost_defaults, a single-row table on SQLite
+and PostgreSQL. Include it in full database backups. Rolling back the image
+leaves this additive table unused. Verify saved amounts after restoring.
+
+## Custom development checklist
+
+- [x] Catalog API (#3) and catalog interface (#4).
+- [x] Shop-wide cost settings (this change).
+- [ ] Link products to accessible library files and plates with quantities.
+- [ ] Finished stock adjustments and movement history.
+- [ ] Profitability calculator, per-product defaults and manual freight.
+- [ ] EasyPost quote-only integration and parcel templates.
+- [ ] Protected customer records, manual orders and production workflow.
+- [ ] Confirmed fulfillment, recovery and manual external labels.
+- [ ] Internal QR navigation and printable labels.
+- [ ] Authorized Etsy and eBay imports with manual fallback.
+- [ ] Analytics, end-to-end tests and verified deployment and recovery guide.
