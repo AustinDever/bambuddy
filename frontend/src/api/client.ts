@@ -10755,3 +10755,16 @@ export const businessProductsApi = {
     method: 'PUT', body: JSON.stringify(data),
   }),
 };
+
+export interface BusinessCostDefaults {
+  labor_hour_cents: number | null;
+  wear_hour_cents: number | null;
+  packaging_order_cents: number | null;
+}
+
+export const businessDefaultsApi = {
+  get: () => request<BusinessCostDefaults>('/business/products/defaults'),
+  replace: (data: BusinessCostDefaults) => request<BusinessCostDefaults>('/business/products/defaults', {
+    method: 'PUT', body: JSON.stringify(data),
+  }),
+};

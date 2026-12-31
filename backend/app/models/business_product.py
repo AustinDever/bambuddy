@@ -25,3 +25,15 @@ class BusinessProduct(Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+
+
+class BusinessCostDefaults(Base):
+    """One set of optional shop-wide estimates in USD cents."""
+
+    __tablename__ = "custom_business_cost_defaults"
+    __table_args__ = (CheckConstraint("id = 1", name="ck_custom_cost_defaults_singleton"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    labor_hour_cents: Mapped[int | None] = mapped_column(Integer)
+    wear_hour_cents: Mapped[int | None] = mapped_column(Integer)
+    packaging_order_cents: Mapped[int | None] = mapped_column(Integer)

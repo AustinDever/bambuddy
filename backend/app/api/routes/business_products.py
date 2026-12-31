@@ -7,8 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.auth import RequireAdminIfAuthEnabled
 from backend.app.core.database import get_db
-from backend.app.models.business_product import BusinessProduct
-from backend.app.schemas.business_product import BusinessProductIn, BusinessProductResponse
+from backend.app.models.business_product import BusinessCostDefaults, BusinessProduct
+from backend.app.schemas.business_product import BusinessProductIn, BusinessProductResponse, CostDefaults
 
 router = APIRouter(
     prefix="/business/products",
@@ -68,6 +68,33 @@ async def create_product(
     product = BusinessProduct(**data.model_dump())
     db.add(product)
     return await _save(db, product)
+
+
+@router.get("/defaults", response_model=CostDefaults)
+async def get_cost_defaults(db: AsyncSession = Depends(get_db, scope="function")):
+    row = await db.get(BusinessCostDefaults, 1)
+    if row is None:
+        return CostDefaults(labor_hour_cents=None, wear_hour_cents=None, packaging_order_cents=None)
+    return row
+
+
+@router.put("/defaults", response_model=CostDefaults)
+async def replace_cost_defaults(
+    data: CostDefaults,
+    db: AsyncSession = Depends(get_db, scope="function"),
+):
+    row = await db.get(BusinessCostDefaults, 1)
+    if row is None:
+        db.add(BusinessCostDefaults(id=1, **data.model_dump()))
+    else:
+        for field, value in data.model_dump().items():
+            setattr(row, field, value)
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="Reload defaults before saving again") from exc
+    return data
 
 
 @router.get("/{product_id}", response_model=BusinessProductResponse)

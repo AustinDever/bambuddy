@@ -7,6 +7,8 @@ from backend.app.models.settings import Settings
 from backend.app.models.user import User
 
 BASE = "/api/v1/business/products"
+DEFAULTS = f"{BASE}/defaults"
+COSTS = {"labor_hour_cents": 2250, "wear_hour_cents": 0, "packaging_order_cents": None}
 PRODUCT = {"sku": "socket-001", "name": "Socket holder", "description": "Packout insert", "price_cents": 2499}
 
 
@@ -106,8 +108,12 @@ async def test_access_requires_admin_when_auth_enabled(async_client, db_session)
     assert (await async_client.get(BASE, headers={"X-API-Key": "bb_not-an-admin"})).status_code == 403
     reader = create_access_token({"sub": "catalog-reader"})
     assert (await async_client.get(BASE, headers={"Authorization": f"Bearer {reader}"})).status_code == 403
+    assert (await async_client.get(DEFAULTS)).status_code == 401
+    denied = await async_client.put(DEFAULTS, json=COSTS, headers={"Authorization": f"Bearer {reader}"})
+    assert denied.status_code == 403
     admin = create_access_token({"sub": "catalog-admin"})
     headers = {"Authorization": f"Bearer {admin}"}
+    assert (await async_client.put(DEFAULTS, json=COSTS, headers=headers)).status_code == 200
     assert (await async_client.post(BASE, json=PRODUCT, headers=headers)).status_code == 201
     assert (await async_client.get(BASE, headers=headers)).status_code == 200
 
@@ -131,3 +137,25 @@ async def test_catalog_search_and_pagination(async_client):
     assert [item["sku"] for item in found.json()] == ["WRENCH-002"]
     found = await async_client.get(BASE, params={"search": "%"})
     assert found.json() == []
+
+
+@pytest.mark.asyncio
+async def test_cost_defaults_round_trip_and_clear(async_client):
+    assert (await async_client.get(DEFAULTS)).json() == dict.fromkeys(COSTS)
+    assert (await async_client.put(DEFAULTS, json=COSTS)).status_code == 200
+    assert (await async_client.get(DEFAULTS)).json() == COSTS
+    changed = {**COSTS, "labor_hour_cents": None, "packaging_order_cents": 125}
+    assert (await async_client.put(DEFAULTS, json=changed)).status_code == 200
+    assert (await async_client.get(DEFAULTS)).json() == changed
+    assert (await async_client.get(BASE)).json() == []
+
+
+@pytest.mark.asyncio
+async def test_invalid_defaults_preserve_estimates(async_client):
+    assert (await async_client.put(DEFAULTS, json=COSTS)).status_code == 200
+    for bad in (-1, 0.5, True, "50", 2147483648):
+        response = await async_client.put(DEFAULTS, json={**COSTS, "wear_hour_cents": bad})
+        assert response.status_code == 422
+    assert (await async_client.put(DEFAULTS, json={})).status_code == 422
+    assert (await async_client.put(DEFAULTS, json={**COSTS, "extra": 1})).status_code == 422
+    assert (await async_client.get(DEFAULTS)).json() == COSTS

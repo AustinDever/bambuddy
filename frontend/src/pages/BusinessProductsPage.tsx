@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, Package, Pencil, Plus, RotateCcw, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { businessProductsApi, type BusinessProduct, type BusinessProductInput } from '../api/client';
+import { businessDefaultsApi, businessProductsApi, type BusinessCostDefaults, type BusinessProduct, type BusinessProductInput } from '../api/client';
 import { Button } from '../components/Button';
 import { Card, CardContent } from '../components/Card';
 import { useToast } from '../contexts/ToastContext';
@@ -94,6 +94,87 @@ function ProductEditor({
   );
 }
 
+const defaultsKey = ['business-cost-defaults'];
+const costFields = ['labor_hour_cents', 'wear_hour_cents', 'packaging_order_cents'] as const;
+
+function CostSettings() {
+  const { t } = useTranslation('customBusiness');
+  const queryClient = useQueryClient();
+  const { showToast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [invalid, setInvalid] = useState(false);
+  const defaults = useQuery({
+    queryKey: defaultsKey, queryFn: businessDefaultsApi.get, enabled: open,
+    refetchOnWindowFocus: false, refetchOnReconnect: false,
+  });
+  const save = useMutation({
+    mutationFn: businessDefaultsApi.replace,
+    onSuccess: data => {
+      queryClient.setQueryData(defaultsKey, data);
+      setOpen(false);
+      showToast(t('defaultsSaved'), 'success');
+    },
+  });
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const data: BusinessCostDefaults = {
+      labor_hour_cents: null, wear_hour_cents: null, packaging_order_cents: null,
+    };
+    for (const field of costFields) {
+      const value = parsePriceCents(String(fields.get(field) ?? ''));
+      if (value === undefined) {
+        setInvalid(true);
+        return;
+      }
+      data[field] = value;
+    }
+    setInvalid(false);
+    save.mutate(data);
+  }
+
+  return (
+    <div className="space-y-3">
+      <Button type="button" variant="secondary" aria-expanded={open} disabled={save.isPending}
+        onClick={() => { setOpen(!open); setInvalid(false); save.reset(); }}>
+        {t('defaults')}
+      </Button>
+      {open && (
+        <Card>
+          <CardContent>
+            {defaults.isFetching ? <p role="status">{t('translation:common.loading')}</p>
+              : defaults.isError ? <p role="alert">{t('defaultsLoadFailed')}</p>
+              : defaults.data && (
+                <form onSubmit={submit} aria-label={t('defaults')} className="space-y-3">
+                  <p className="text-sm text-bambu-gray-light">{t('defaultsHelp')}</p>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    {costFields.map(field => {
+                      const cents = defaults.data?.[field];
+                      return (
+                        <label key={field} className="space-y-1 text-sm text-bambu-gray-light">
+                          <span>{t(field)}</span>
+                          <input name={field} className={fieldClass} inputMode="decimal" maxLength={16}
+                            defaultValue={cents == null ? '' : (cents / 100).toFixed(2)} disabled={save.isPending} />
+                        </label>
+                      );
+                    })}
+                  </div>
+                  {(invalid || save.isError) && (
+                    <p role="alert" className="text-red-400">{t(invalid ? 'invalidCost' : 'defaultsSaveFailed')}</p>
+                  )}
+                  <Button type="submit" disabled={save.isPending}>
+                    {t(save.isPending ? 'translation:common.saving' : 'translation:common.save')}
+                  </Button>
+                </form>
+              )}
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}
+
 export function BusinessProductsPage() {
   const { t, i18n } = useTranslation('customBusiness');
   const { showToast } = useToast();
@@ -139,6 +220,8 @@ export function BusinessProductsPage() {
           <Plus className="w-4 h-4" aria-hidden="true" />{t('addProduct')}
         </Button>
       </div>
+
+      <CostSettings />
 
       {editor !== null && (
         <ProductEditor

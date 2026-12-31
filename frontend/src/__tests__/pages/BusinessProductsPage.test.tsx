@@ -96,3 +96,40 @@ describe('Product catalog', () => {
     await screen.findByRole('button', { name: 'Archive' });
   });
 });
+
+describe('Business settings', () => {
+  it('rejects fractional cents, saves zero and clears an estimate', async () => {
+    const user = userEvent.setup();
+    mockCatalog([]);
+    let costs: Record<string, number | null> = {
+      labor_hour_cents: 2050, wear_hour_cents: null, packaging_order_cents: null,
+    };
+    server.use(
+      http.get(`${path}/defaults`, () => HttpResponse.json(costs)),
+      http.put(`${path}/defaults`, async ({ request }) => {
+        costs = await request.json() as typeof costs;
+        return HttpResponse.json(costs);
+      }),
+    );
+    render(<BusinessProductsPage />);
+    const toggle = screen.getByRole('button', { name: 'Business settings' });
+    await user.click(toggle);
+    const labor = await screen.findByLabelText('Labor per hour (USD)');
+    expect(labor).toHaveValue('20.50');
+    await user.clear(labor);
+    await user.type(screen.getByLabelText('Machine wear per print hour (USD)'), '0');
+    const packaging = screen.getByLabelText('Packaging per order (USD)');
+    await user.type(packaging, '1.005');
+    const save = screen.getByRole('button', { name: 'Save' });
+    await user.click(save);
+    expect(screen.getByRole('alert')).toHaveTextContent('two decimal places');
+    expect(costs.labor_hour_cents).toBe(2050);
+    await user.clear(packaging);
+    await user.type(packaging, '1.05');
+    await user.click(save);
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-expanded', 'false'));
+    expect(costs).toEqual({ labor_hour_cents: null, wear_hour_cents: 0, packaging_order_cents: 105 });
+    await user.click(toggle);
+    expect(await screen.findByLabelText('Packaging per order (USD)')).toHaveValue('1.05');
+  });
+});

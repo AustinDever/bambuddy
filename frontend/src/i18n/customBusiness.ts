@@ -2,6 +2,15 @@
 // English is the initial language; additional translations can be added independently.
 export default {
   business: 'Business',
+  defaults: 'Business settings',
+  defaultsHelp: 'Shop-wide USD estimates. Leave unknown costs blank. Zero means no cost. Saving does not change product prices.',
+  labor_hour_cents: 'Labor per hour (USD)',
+  wear_hour_cents: 'Machine wear per print hour (USD)',
+  packaging_order_cents: 'Packaging per order (USD)',
+  defaultsLoadFailed: 'Could not load business settings.',
+  defaultsSaveFailed: 'Could not save business settings. Reload and try again.',
+  defaultsSaved: 'Business settings saved.',
+  invalidCost: 'Enter nonnegative USD amounts up to 21,474,836.47 with at most two decimal places.',
   catalog: 'Product catalog',
   addProduct: 'Add product',
   editProduct: 'Edit product',

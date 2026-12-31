@@ -31,3 +31,13 @@ class BusinessProductResponse(BusinessProductIn):
     id: int
     created_at: datetime
     updated_at: datetime
+
+
+class CostDefaults(BaseModel):
+    """Require every field on replacement. Null clears a prior estimate."""
+
+    model_config = ConfigDict(extra="forbid", from_attributes=True)
+
+    labor_hour_cents: int | None = Field(strict=True, ge=0, le=2147483647)
+    wear_hour_cents: int | None = Field(strict=True, ge=0, le=2147483647)
+    packaging_order_cents: int | None = Field(strict=True, ge=0, le=2147483647)
