@@ -7,6 +7,7 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.app.api.routes.business_orders import router as sales_router
 from backend.app.api.routes.library import _ensure_library_file_visible, get_library_file_plates
 from backend.app.core.auth import RequireAdminIfAuthEnabled, require_ownership_permission
 from backend.app.core.database import get_db
@@ -390,3 +391,6 @@ async def shipping_quotes(data: shipping.QuoteRequest, admin=_admin):
         return await shipping.quote(data, sender)
     except shipping.QuoteUnavailable as exc:
         raise HTTPException(status_code=502, detail="Shipping rates unavailable") from exc
+
+
+router.include_router(sales_router)
