@@ -18,7 +18,12 @@ describe('business QR workflows', () => {
     render(<QrLabel kind="product" targetId={4} label="product" />);
     await userEvent.setup().click(screen.getByText('QR product'));
     expect(await screen.findByText('/api/v1/business/qr/scan/opaque-token-value-123456')).toBeTruthy();
-    expect(screen.getByText('Print label')).toBeTruthy();
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.parentElement).toBe(document.body);
+    expect(dialog).toHaveAttribute('data-qr-label');
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {});
+    await userEvent.setup().click(screen.getByText('Print label'));
+    expect(print).toHaveBeenCalledTimes(1);
   });
 
   it('accepts the printed scanner path and the same token entered by hand', async () => {

@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 import { qrApi, type BusinessQrLabel } from '../api/client';
@@ -26,7 +27,12 @@ export function QrLabel({ kind, targetId, label }: { kind: 'product' | 'order' |
       {pending ? t('qrLoading') : t('qrButton', { label })}
     </Button>
     {error && <span role="alert" className="text-xs text-red-400">{error}</span>}
-    {data && <div className="fixed inset-0 z-50 overflow-auto bg-black/70 p-4" role="dialog" aria-label={t('qrDialog', { label })}>
+    {data && createPortal(<div data-qr-label="" className="fixed inset-0 z-50 overflow-auto bg-black/70 p-4" role="dialog" aria-label={t('qrDialog', { label })}>
+      <style>{`@media print {
+          body > :not([data-qr-label]) { display: none !important; }
+          body > [data-qr-label] { position: static; overflow: visible; background: white; }
+          [data-qr-label] svg { width: 100%; height: auto; }
+        }`}</style>
       <div className="mx-auto max-w-sm space-y-3 rounded-xl bg-bambu-dark-secondary p-4 text-center text-white print:bg-white print:text-black">
         <h3 className="font-semibold">{data.label}</h3>
         <div className="mx-auto w-64 bg-white p-3" dangerouslySetInnerHTML={{ __html: data.svg }} />
@@ -36,6 +42,6 @@ export function QrLabel({ kind, targetId, label }: { kind: 'product' | 'order' |
           <Button size="sm" variant="secondary" onClick={() => setData(null)}>{t('qrClose')}</Button>
         </div>
       </div>
-    </div>}
+    </div>, document.body)}
   </span>;
 }
