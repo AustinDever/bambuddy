@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { businessDefaultsApi, businessProductsApi, estimateApi, getAuthToken } from '../api/client';
 import { OrderShipment, type ShippingInfo } from './OrderShipment';
+import { QrLabel } from './QrLabel';
 import { calculate } from '../utils/profitability';
 import { parsePriceCents } from '../utils/businessPrice';
 
@@ -144,6 +145,7 @@ function Sales() {
       {orders.data?.filter(o => matches([o.id,o.reference,o.customer,o.channel,o.status,o.shipment?.tracking,o.shipment?.carrier,...o.items.map(i => i.sku)].join(' '))).map(o =>
         <article key={o.id} className="rounded-xl bg-bambu-dark p-4 space-y-2 break-words">
           <h3 className="font-bold">#{o.id} · {o.customer} · {o.status} · {o.channel} {o.reference}</h3>
+          <QrLabel kind="order" targetId={o.id} label="order" />
           <p>{o.created_at.slice(0,10)} {t("salesRevenue")} {usd(o.revenue)} · {o.status === 'cancelled' ? t("salesCancelled") : t("salesEstimatedProfit") + ' ' + usd(o.profit)}</p>
           {o.items.map(i => <p key={i.product_id}>{i.sku} · {i.name} × {i.quantity} at {usd(i.price)} {t("salesCost")} {usd(i.cost)} each
             {o.status !== 'cancelled' && <> {t("salesAllocated")} {i.allocated}/{i.quantity}{o.status === 'production' && <strong>{t("salesMake")} {i.quantity - i.allocated}</strong>}</>}</p>)}
