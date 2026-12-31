@@ -137,6 +137,7 @@ def summary(row: Sale):
     return {
         **data, "id": row.id, "revision": row.revision, "status": row.status, "created_at": row.created_at,
         "revenue": revenue, "profit": revenue - costs - data["freight"],
+        "adjusted_profit": revenue - costs - (data.get("shipment") or {}).get("actual", data["freight"]),
     }
 
 
@@ -169,6 +170,8 @@ async def change_order(key: PathKey, data: Change, db: DB, actor=sales_admin):
     row = await current(db, Sale, key, data.revision)
     allowed = {"open": {"allocate", "cancel"}, "production": {"allocate", "cancel"},
                "ready": {"ship", "cancel"}, "shipped": {"complete"}}
+    if row.snapshot.get("pending") or (data.action == "cancel" and row.snapshot.get("shipment")):
+        raise HTTPException(409, "Resolve shipping before changing this order")
     if data.action not in allowed.get(row.status, set()):
         raise HTTPException(409, "Invalid order transition")
     if data.action in {"ship", "complete"}:

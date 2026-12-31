@@ -224,3 +224,52 @@ from the finished ledger. Production shows remaining units to make. Record
 new finished units in stock and allocate again. Confirm cancellation returns
 only allocated units once. A ready order can be marked shipped and completed
 without another deduction. No automatic print jobs or marketplace changes.
+
+## Phase 5 · Shipping and fulfillment
+
+Back up before upgrading. Startup creates custom_business_labels for optional
+manual PDFs. Order snapshots store recipient, parcel, offer, shipment and
+tracking details. Protect the database, backups and label URLs as private.
+Enable authentication before use. Do not downgrade while a purchase is
+pending. Older builds do not enforce the shipment locks.
+
+1. Allocate all stock. Open Shipping & labels on a ready order. For an
+   existing Etsy, eBay, Pirate Ship or other label, enter carrier, tracking
+   and actual postage. Optionally attach a trusted PDF up to 2 MiB. Download
+   to print. Changes to tracking require a replacement if a PDF is on file.
+2. Alternatively configure EasyPost as for Phase 3 and add BAMBUDDY_SHIP_NAME
+   to the server environment. Sign in as administrator. Requesting rates
+   sends the entered US recipient and parcel to EasyPost and saves an unpaid
+   shipment. Check the saved address and dimensions before buying.
+3. Leave BAMBUDDY_BUY_POSTAGE unset for normal testing. Test rates cannot be
+   bought. Setting it to 1 permits real purchases with a production key.
+   Confirm the exact amount within 15 minutes. This buys one label per order.
+   Print from the returned link. No automatic purchase or retry occurs.
+4. If the result is uncertain, reload and use Check EasyPost status. This
+   only retrieves the original shipment. If no receipt is available, keep the
+   order locked and reconcile the shipment ID with EasyPost support. Do not
+   buy again. Refunds and voids are outside this version.
+5. Actual postage replaces the estimate only in adjusted profit. The original
+   estimate stays visible. Mark shipped at handoff and complete separately.
+   Recording a label prevents cancellation. Orders without a label retain
+   the existing manual shipping path. No marketplace or printer actions occur.
+
+## Business roadmap
+
+### Planned · Filament Deals
+
+Optional, mobile-friendly US price comparison and restocking. Start with USD.
+
+- [ ] Verify permitted feeds or APIs for ELEGOO, SUNLU and Bambu Lab. Evaluate
+      Amazon, AliExpress, Polymaker, Overture, Flashforge, Anycubic and Micro
+      Center as coverage expands. No FilaFetch account dependency.
+- [ ] Filter by store, brand, material, color, weight and refill. Show pack
+      total, cost per spool and kilogram, shipping when known, product link
+      and last check. Flag stale prices and unverified pack sizes.
+- [ ] Schedule configurable refreshes. Show price history, recorded lows
+      and 30-, 60- and 90-day averages.
+- [ ] Add favorites, price targets and deduplicated Bambuddy notifications
+      with optional low-stock conditions.
+- [ ] Confirm quantity and actual landed cost before adding spools to
+      inventory. Never place orders automatically.
+- [ ] Preview per-print and batch savings without rewriting historical costs.

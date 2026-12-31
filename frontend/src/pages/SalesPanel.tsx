@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { businessDefaultsApi, businessProductsApi, estimateApi, getAuthToken } from '../api/client';
+import { OrderShipment, type ShippingInfo } from './OrderShipment';
 import { calculate } from '../utils/profitability';
 import { parsePriceCents } from '../utils/businessPrice';
 
@@ -11,7 +12,7 @@ interface Customer {
 interface Item {
   sku: string; name: string; product_id: number; quantity: number; price: number; cost: number; allocated: number;
 }
-interface Order {
+interface Order extends ShippingInfo {
   id: number; revision: number; customer: string; address: string; channel: string; reference: string;
   created_at: string; status: string; items: Item[]; profit: number; revenue: number; freight: number;
 }
@@ -75,6 +76,7 @@ function Sales() {
   const write = useMutation({
     mutationFn: ({ path, data, method }: Write) => sales(path, data, method),
     retry: false, gcTime: 0,
+    onError: () => client.invalidateQueries({ queryKey: [...keys, 'orders'] }),
     onSuccess: async () => {
       setMode('list');
       setPerson(undefined);
@@ -139,16 +141,17 @@ function Sales() {
         {customers.data?.filter(c => matches(c.name + ' ' + c.contact)).map(c => <button key={c.id} className={field + ' text-left'} onClick={() => { setPerson(c); setMode('customer'); }}>{c.name} · #{c.id} · {c.contact} · {t("salesEdit")}</button>)}
       </details>
       {orders.data?.length === 0 && <p>{t("salesEmpty")}</p>}
-      {orders.data?.filter(o => matches([o.id,o.reference,o.customer,o.channel,o.status,...o.items.map(i => i.sku)].join(' '))).map(o =>
+      {orders.data?.filter(o => matches([o.id,o.reference,o.customer,o.channel,o.status,o.shipment?.tracking,o.shipment?.carrier,...o.items.map(i => i.sku)].join(' '))).map(o =>
         <article key={o.id} className="rounded-xl bg-bambu-dark p-4 space-y-2 break-words">
           <h3 className="font-bold">#{o.id} · {o.customer} · {o.status} · {o.channel} {o.reference}</h3>
           <p>{o.created_at.slice(0,10)} {t("salesRevenue")} {usd(o.revenue)} · {o.status === 'cancelled' ? t("salesCancelled") : t("salesEstimatedProfit") + ' ' + usd(o.profit)}</p>
           {o.items.map(i => <p key={i.product_id}>{i.sku} · {i.name} × {i.quantity} at {usd(i.price)} {t("salesCost")} {usd(i.cost)} each
             {o.status !== 'cancelled' && <> {t("salesAllocated")} {i.allocated}/{i.quantity}{o.status === 'production' && <strong>{t("salesMake")} {i.quantity - i.allocated}</strong>}</>}</p>)}
+          <OrderShipment order={o} send={request => write.mutate(request)} />
           {o.status === 'production' && <p>{t("salesProductionHelp")}</p>}
           <div className="flex flex-wrap gap-2">
             {Object.entries({ allocate: ['open','production'], cancel: ['open','production','ready'], ship: ['ready'], complete: ['shipped'] })
-              .filter(([,states]) => states.includes(o.status)).map(([action]) =>
+              .filter(([action,states]) => !o.pending && !(action === 'cancel' && o.shipment) && states.includes(o.status)).map(([action]) =>
                 <button key={action} className={button} onClick={() => {
                   if (action !== 'allocate' && !window.confirm(t(salesActionLabels[action]) + ' #' + o.id + '?')) return;
                   write.mutate({ path: 'orders/' + o.id, data: { action, revision: o.revision } });
