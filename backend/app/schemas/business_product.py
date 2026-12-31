@@ -4,6 +4,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from backend.app.schemas.not_null import IgnoresNullForRequiredColumns
+
 
 class BusinessProductIn(BaseModel):
     """Complete editable product data; money is represented in USD cents."""
@@ -33,9 +35,10 @@ class BusinessProductResponse(BusinessProductIn):
     updated_at: datetime
 
 
-class CostDefaults(BaseModel):
+class CostDefaults(IgnoresNullForRequiredColumns):
     """Require every field on replacement. Null clears a prior estimate."""
 
+    __orm_table__ = "custom_business_cost_defaults"
     model_config = ConfigDict(extra="forbid", from_attributes=True)
 
     labor_hour_cents: int | None = Field(strict=True, ge=0, le=2147483647)
