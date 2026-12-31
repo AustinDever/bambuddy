@@ -93,7 +93,7 @@ function Components({ id }: { id: number }) {
         </fieldset>
       </form>
       {change.isError && <p role="alert">{change.error instanceof Error ? change.error.message : t('linkFailed')}</p>}
-      <p>{t('unlink')} and link again to change a quantity. Linking never starts a print.</p>
+      <p>{t('linkHelp')}</p>
     </section>
   );
 }
