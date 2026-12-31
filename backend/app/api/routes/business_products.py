@@ -7,6 +7,7 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.app.api.routes.business_shipments import router as shipments_router
 from backend.app.api.routes.business_orders import router as sales_router
 from backend.app.api.routes.library import _ensure_library_file_visible, get_library_file_plates
 from backend.app.core.auth import RequireAdminIfAuthEnabled, require_ownership_permission
@@ -394,3 +395,4 @@ async def shipping_quotes(data: shipping.QuoteRequest, admin=_admin):
 
 
 router.include_router(sales_router)
+router.include_router(shipments_router)
