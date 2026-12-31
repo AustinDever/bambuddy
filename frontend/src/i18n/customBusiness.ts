@@ -151,4 +151,11 @@ export default {
   testQuote: 'Test only',
   applyQuote: 'Use for freight',
   appliedQuote: 'Copied to seller freight. Save product costs to keep the amount.',
+  salesFindSku: 'Find SKU or name',
+  salesProduct: 'Product',
+  salesSelectProduct: 'Select product',
+  salesUnits: 'Units',
+  salesUnitPrice: 'Unit price ($)', salesUnitCost: 'Unit production cost ($)', salesRemoveLine: 'Remove line',
+  salesCustomer: 'Customer', salesSelectCustomer: 'Select customer', salesChannel: 'Channel', salesOrderReference: 'Order reference',
+  salesCostHelp: 'Review saved production estimates or enter costs manually. Include any waste allowance in unit cost.', salesAddLine: 'Add product line', salesCreateOrder: 'Create order', salesNewCustomer: 'New customer', salesNewOrder: 'New order', salesFilter: 'Filter sales', salesSearch: 'Search customers, orders, status or SKU', salesCustomers: 'Customers (', salesEdit: '· Edit', salesEmpty: 'Add a customer, then create an order to plan production.', salesRevenue: '· Revenue', salesCost: ' · Cost', salesAllocated: ' · Allocated', salesMake: ' · Make', salesProductionHelp: 'Add finished units in product stock, then allocate again.', salesAllocate: 'Allocate stock', salesCancel: 'Cancel order', salesShip: 'Mark shipped', salesComplete: 'Complete', salesTitle: 'Customers & orders', salesAddress: 'Shipping address', salesContact: 'Email or phone', salesNotes: 'Notes', salesSaveCustomer: 'Save customer', salesBack: 'Back to orders', salesProductsFailed: 'Could not load products.', salesLoadFailed: 'Could not load sales.', salesRetry: 'Retry', salesCheckPrices: 'Check all unit prices and costs.', salesFees: 'Total fees', salesBuyerShipping: 'Buyer shipping', salesFreight: 'Estimated postage', salesPackaging: 'Packaging', salesName: 'Name', salesLoadFailed: 'Could not load sales.', salesCancelled: 'Cancelled', salesEstimatedProfit: 'Estimated profit',
 };

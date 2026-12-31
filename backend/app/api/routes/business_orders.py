@@ -56,8 +56,12 @@ class CustomerIn(Input):
     notes: str = Field(default="", max_length=1000)
 
 
-class EditCustomer(CustomerIn):
+class EditCustomer(Input):
     revision: Key
+    name: str | None = Field(default=None, min_length=1, max_length=150)
+    contact: str | None = Field(default=None, max_length=255)
+    address: str | None = Field(default=None, max_length=600)
+    notes: str | None = Field(default=None, max_length=1000)
 
 
 class Line(Input):
@@ -117,7 +121,7 @@ async def add_customer(data: CustomerIn, db: DB):
 @router.put("/customers/{key}")
 async def edit_customer(key: Key, data: EditCustomer, db: DB):
     row = await current(db, Customer, key, data.revision)
-    for field, value in data.model_dump(exclude={"revision"}).items():
+    for field, value in data.model_dump(exclude={"revision"}, exclude_unset=True).items():
         setattr(row, field, value)
     return await save(db, row)
 
@@ -182,7 +186,7 @@ async def change_order(key: Key, data: Change, db: DB, actor=RequireAdminIfAuthE
                 movements.append(StockMovement(
                     product_id=pid, revision=(latest.revision if latest else 0) + 1, delta=delta,
                     balance=balance + delta, reason=f"Order #{key} · {data.action}",
-                    actor_id=actor.id if actor else None,
+                    actor_id=getattr(actor, "id", None),
                 ))
         db.add_all(movements)
         row.snapshot = {**row.snapshot, "items": items}
