@@ -27,7 +27,9 @@ async def test_order_allocations(async_client):
     movement = {"delta": 1, "reason": "Built", "expected_revision": 0}
     assert (await client.post(stock, json=movement)).status_code == 201
     request = {"action": "allocate", "revision": 1}
-    partial = (await client.post(url, json=request)).json()
+    response = await client.post(url, json=request)
+    assert response.status_code == 200, response.text
+    partial = response.json()
     assert partial["status"] == "production"
     assert [i["allocated"] for i in partial["items"]] == [1, 0]
     assert (await client.post(url, json=request)).status_code == 409
