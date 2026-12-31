@@ -1,4 +1,4 @@
-"""Read authorized merchant TSV snapshots. Never fetch a listing supplied by a client."""
+"""Read operator-approved prices. Never fetch a listing supplied by a client."""
 
 import csv
 import io
@@ -145,6 +145,18 @@ def adafruit_pla(content):
     return offers
 
 
+def provider():
+    name = os.getenv("BAMBUDDY_FILAMENT_FEED")
+    return {
+        "polymaker-us": "Polymaker US",
+        "shopify-us": "Shopify US",
+        "woocommerce-us": "WooCommerce US",
+        "jsonld-us": "Product JSON-LD",
+        "keepa-us": "Keepa · Amazon US",
+        "adafruit-pla": "Adafruit",
+    }.get(name, "TSV" if name else None)
+
+
 def configured():
     return bool(os.getenv("BAMBUDDY_FILAMENT_FEED"))
 
@@ -155,6 +167,10 @@ async def download():
     from backend.app.api.routes._url_safety import assert_safe_lan_service_url
 
     url = os.environ["BAMBUDDY_FILAMENT_FEED"]
+    if url in {"polymaker-us", "shopify-us", "woocommerce-us", "jsonld-us", "keepa-us"}:
+        from backend.app.services.filament_sources import discover
+
+        return await discover(url)
     headers = {"Accept-Encoding": "identity"}
     adafruit = url == "adafruit-pla"
     if adafruit:

@@ -19,6 +19,7 @@ from backend.app.core.database import get_db
 from backend.app.models.filament_deal import Deal, Receipt, Refresh
 from backend.app.models.settings import Settings
 from backend.app.models.spool import Spool
+from backend.app.schemas.not_null import IgnoresNullForRequiredColumns
 from backend.app.services import filament_deals as feed
 from backend.app.services.filament_deals import Offer, now, rounded
 
@@ -27,6 +28,10 @@ refresh_lock = asyncio.Lock()
 
 
 def record(deal, offer, stamp):
+    if deal.verified_pack:
+        if offer.count and offer.grams and any(getattr(offer, k) != v for k, v in deal.verified_pack.items()):
+            raise ValueError("Pack changed since verification")
+        offer = Offer(**(offer.model_dump() | deal.verified_pack))
     if deal.offer:
         old = Offer(**deal.offer)
         if any(
@@ -101,7 +106,16 @@ async def alerts(db):
             and (offer.price + (offer.shipping or 0)) * 1000 <= row.target * offer.count * offer.grams
             and (row.stock_limit is None or (stock is not None and stock.get(key, 0) <= row.stock_limit))
         )
-        if match == row.alerted:
+        total = offer.price + (offer.shipping or 0)
+        repeat = (
+            match
+            and row.alerted
+            and row.triggered is not None
+            and row.trigger_total is not None
+            and row.checked >= row.triggered + timedelta(hours=72)
+            and total < row.trigger_total
+        )
+        if match == row.alerted and not repeat:
             continue
         # Claim the transition before external delivery, even across workers.
         result = await db.execute(
@@ -109,11 +123,12 @@ async def alerts(db):
             .where(
                 Deal.id == row.id,
                 Deal.alerted == row.alerted,
+                Deal.triggered == row.triggered,
                 Deal.target == row.target,
                 Deal.checked == row.checked,
                 Deal.stock_limit == row.stock_limit,
             )
-            .values(alerted=match)
+            .values(alerted=match, triggered=now() if match else None, trigger_total=total if match else None)
         )
         await db.commit()
         if match and result.rowcount:
@@ -141,9 +156,9 @@ async def refresh(db, force=False):
         config = await db.get(Refresh, 1)
         stamp = now()
         if config and config.attempted:
-            wait = timedelta(minutes=5) if force else timedelta(hours=config.hours)
+            wait = timedelta(hours=config.hours)
             if config.failed:
-                wait = max(wait, timedelta(minutes=5 * 2 ** min(10, config.failures)))
+                wait *= 2 ** min(3, config.failures)
             if stamp - config.attempted < wait or (config.retry_after and stamp < config.retry_after):
                 if force:
                     raise HTTPException(429, "Refresh is cooling down. Try again later.")
@@ -220,6 +235,8 @@ async def listings(db: AsyncSession = session):
     currency = await db.scalar(select(Settings.value).where(Settings.key == "currency"))
     return {
         "configured": feed.configured(),
+        "provider": feed.provider(),
+        "attempted": config.attempted.isoformat() + "Z" if config and config.attempted else None,
         "hours": config.hours if config else 12,
         "failed": bool(config and config.failed),
         "internal": await internal(db),
@@ -237,7 +254,8 @@ async def create(data: Offer, db: AsyncSession = session):
     return {"id": row.id}
 
 
-class Schedule(BaseModel):
+class Schedule(IgnoresNullForRequiredColumns):
+    __orm_table__ = "custom_filament_refresh"
     hours: int = Field(ge=1, le=168, strict=True)
 
 
@@ -259,7 +277,8 @@ async def fetch_prices(db: AsyncSession = session):
     return {"ok": True}
 
 
-class Price(BaseModel):
+class Price(IgnoresNullForRequiredColumns):
+    __orm_table__ = "custom_filament_deals"
     price: int = Field(ge=1, le=10000000, strict=True)
     shipping: int | None = Field(ge=0, le=10000000, strict=True)
     available: bool = Field(strict=True)
@@ -276,7 +295,36 @@ async def quote(deal_id: int, data: Price, db: AsyncSession = session):
     return {"ok": True}
 
 
-class Watch(BaseModel):
+class PackVerification(BaseModel):
+    count: int = Field(ge=1, le=1000, strict=True)
+    grams: int = Field(ge=1, le=50000, strict=True)
+    checked: str
+
+
+@router.post("/{deal_id}/verify")
+async def verify_pack(deal_id: int, data: PackVerification, db: AsyncSession = session):
+    row = await lookup(db, deal_id)
+    offer = Offer(**row.offer)
+    if (offer.count and offer.grams) or row.checked.isoformat() + "Z" != data.checked or stale(row, now()):
+        raise HTTPException(409, "Listing changed or stale. Refresh and review again.")
+    fields = {"count": data.count, "grams": data.grams}
+    if any(getattr(offer, k) not in (None, v) for k, v in fields.items()):
+        raise HTTPException(422, "Cannot change an existing pack measurement")
+    result = await db.execute(
+        update(Deal)
+        .where(Deal.id == row.id, Deal.checked == row.checked, Deal.verified_pack.is_(None))
+        .values(verified_pack=fields)
+    )
+    if result.rowcount != 1:
+        raise HTTPException(409, "Already reviewed")
+    row.offer = offer.model_dump() | fields
+    record(row, Offer(**row.offer), row.checked)
+    await db.commit()
+    return {"ok": True}
+
+
+class Watch(IgnoresNullForRequiredColumns):
+    __orm_table__ = "custom_filament_deals"
     favorite: bool = Field(strict=True)
     target: int | None = Field(ge=1, le=10000000, strict=True)
     stock_limit: int | None = Field(ge=0, le=1000000, strict=True)

@@ -32,6 +32,8 @@ interface Deal {
 }
 
 interface Board {
+  provider?: string;
+  attempted?: string;
   configured: boolean;
   hours: number;
   failed: boolean;
@@ -80,19 +82,41 @@ function receiptKey() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
 }
 
+function PriceTrend({ item }: { item: Deal }) {
+  const { t } = useTranslation('customBusiness');
+  if (item.history.length < 2) return null;
+  const values = item.history.map(([, v]) => v);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const dates = item.history.map(([day]) => Date.parse(day));
+  const span = dates[dates.length - 1] - dates[0];
+  const points = values.map((v, i) =>
+    [4 + (dates[i] - dates[0]) * 292 / (span || 1), max === min ? 40 : 76 - (v - min) * 72 / (max - min)].join(',')
+  ).join(' ');
+  return <figure className="my-2 max-w-md">
+    <svg role="img" aria-label={t('fdHistory')} viewBox="0 0 300 80" className="w-full text-bambu-green">
+      <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" />
+    </svg>
+    <figcaption>{t('fdRange', { min: money(min), max: money(max) })}</figcaption>
+  </figure>;
+}
+
 function DealBoard() {
   const { t } = useTranslation('customBusiness');
   const [filter, setFilter] = useState<Record<string, string>>({});
   const [favorites, setFavorites] = useState(false);
+  const [inStock, setInStock] = useState(false);
+  const [review, setReview] = useState(false);
+  const [sort, setSort] = useState('kg');
   const [limit, setLimit] = useState(12);
   const [receiptKeys, setReceiptKeys] = useState<Record<number, string>>({});
   const query = useQuery({
     queryKey: ['filament-deals'], queryFn: () => filamentDealsApi.list<Board>(),
-    refetchOnWindowFocus: false, retry: false,
+    refetchOnWindowFocus: false, retry: false, refetchInterval: 300000,
   });
   const save = useMutation({
     mutationFn: ({ path, data }: { path: string; data: object }) =>
-      filamentDealsApi.save(path, !path || path === '/refresh' || path.endsWith('/receive') ? 'POST' : 'PUT', data),
+      filamentDealsApi.save(path, !path || path === '/refresh' || path.endsWith('/receive') || path.endsWith('/verify') ? 'POST' : 'PUT', data),
     retry: false,
     onSuccess: async () => { await query.refetch(); },
   });
@@ -117,6 +141,8 @@ function DealBoard() {
       } }, { onSuccess: () => form.reset() });
     } else if (path === '/schedule') {
       save.mutate({ path, data: { hours: number('hours') } });
+    } else if (path.endsWith('/verify') && item) {
+      save.mutate({ path, data: { count: number('count'), grams: number('grams'), checked: item.checked } });
     } else if (path.endsWith('/watch')) {
       save.mutate({ path, data: {
         favorite: data.has('favorite'), target: cents('target'), stock_limit: number('stock_limit'),
@@ -140,14 +166,22 @@ function DealBoard() {
     }
   }
 
+  const rank = (item: Deal) => {
+    if (sort === 'spool') return item.per_spool ?? Infinity;
+    if (sort === 'drop') return item.averages[30] && item.per_kg != null ? item.per_kg / item.averages[30] : Infinity;
+    return item.per_kg ?? Infinity;
+  };
   const visible = board.items.filter(item =>
+    (!inStock || (item.available && !item.stale)) && (!review || item.per_kg == null) &&
     (!favorites || item.favorite) && filters.every(k => !filter[k] || String(item[k]) === filter[k]) &&
     (!filter.kind || filter.kind === (item.refill ? 'refill' : 'spool'))
   ).sort((a, b) => Number(a.stale || !a.available) - Number(b.stale || !b.available)
-    || (a.per_kg ?? Infinity) - (b.per_kg ?? Infinity));
+    || rank(a) - rank(b));
 
   return <fieldset className="min-w-0 space-y-4 text-sm" disabled={save.isPending}>
     <p>{t('fdBasis')}</p>
+    {board.provider && <p>{t('fdSource', { provider: board.provider })} {board.attempted &&
+      t('fdAttempt', { time: new Date(board.attempted).toLocaleString() })}</p>}
     {board.configured ? <form className="flex flex-wrap items-end gap-2" onSubmit={e => submit(e, '/schedule')}>
       <label>{t('fdHours')}<input name="hours" className={field} type="number" required min="1" max="168" defaultValue={board.hours} /></label>
       <button className={action}>{t('fdSchedule')}</button>
@@ -178,6 +212,12 @@ function DealBoard() {
         <option value="">{t('fdAll')}</option><option value="refill">{t('fdRefill')}</option><option value="spool">{t('fdSpool')}</option>
       </select></label>
       <label><input type="checkbox" checked={favorites} onChange={e => setFavorites(e.target.checked)} /> {t('fdFavorites')}</label>
+      <label>{t('fdSort')}<select className={field} value={sort} onChange={e => setSort(e.target.value)}>
+        <option value="kg">{t('fdKg')}</option><option value="spool">{t('fdUnit')}</option>
+        <option value="drop">{t('fdDrop')}</option>
+      </select></label>
+      <label><input type="checkbox" checked={inStock} onChange={e => setInStock(e.target.checked)} /> {t('fdCurrentStock')}</label>
+      <label><input type="checkbox" checked={review} onChange={e => setReview(e.target.checked)} /> {t('fdNeedsReview')}</label>
     </div>
     <div className="sticky top-0 z-10 bg-bambu-dark-secondary" aria-live="polite">
       {save.isPending ? t('fdSaving') : save.isError ? <p role="alert">{save.error.message} · {t('fdError')}</p>
@@ -198,12 +238,20 @@ function DealBoard() {
       <p className="text-amber-300">
         {item.stale && t('fdStale')} {!item.available && t('fdUnavailable')} {item.per_kg == null && t('fdUnverified')} {item.alerted && t('fdReached')}
       </p>
+      {item.per_kg == null && !item.stale && <details><summary className="cursor-pointer">{t('fdVerify')}</summary>
+        <form className={grid} onSubmit={e => submit(e, '/' + item.id + '/verify', item)}>
+          <label>{t('fdCount')}<input className={field} name="count" type="number" min="1" max="1000" required readOnly={item.count != null} defaultValue={item.count ?? ''} /></label>
+          <label>{t('fdFields.grams')}<input className={field} name="grams" type="number" min="1" max="50000" required readOnly={item.grams != null} defaultValue={item.grams ?? ''} /></label>
+          <button className={action}>{t('fdVerify')}</button>
+        </form>
+      </details>}
       {item.manual && <details><summary className="cursor-pointer">{t('fdUpdate')}</summary>
         <form key={item.checked} className={grid} onSubmit={e => submit(e, '/' + item.id + '/price')}>
           <PriceFields item={item} /><button className={action}>{t('fdRecord')}</button>
         </form>
       </details>}
       <details><summary className="cursor-pointer">{t('fdHistory')} · {t('fdLow')} {money(item.low)}</summary>
+        <PriceTrend item={item} />
         <p>{Object.entries(item.averages).map(([days, value]) => t('fdAverage', { days, price: money(value) })).join(' · ')}</p>
         <ul className="max-h-40 overflow-y-auto">{item.history.slice().reverse().map(([day, value]) => <li key={day}>{day} · {money(value)}</li>)}</ul>
       </details>

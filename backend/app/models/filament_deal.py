@@ -23,6 +23,9 @@ class Deal(Base):
     target: Mapped[int | None]
     stock_limit: Mapped[int | None]
     alerted: Mapped[bool] = mapped_column(default=False)
+    triggered: Mapped[datetime | None]
+    trigger_total: Mapped[int | None]
+    verified_pack: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     missing: Mapped[bool] = mapped_column(default=False)
 
 

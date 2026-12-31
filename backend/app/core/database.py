@@ -672,6 +672,7 @@ async def init_db():
         external_link,
         external_slot,
         filament,
+        filament_deal,
         filament_low_notified,
         filament_profile_default,
         filament_sku_settings,

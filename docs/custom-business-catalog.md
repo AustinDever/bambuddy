@@ -269,8 +269,8 @@ administrator feature. Receiving also requires inventory update permission.
 Enable authentication before exposing the instance. Favorites and targets
 are shared by the shop.
 
-- [x] Manual prices and configurable, authorized feed ingestion with no
-      FilaFetch dependency. See the permission limits below.
+- [x] Automatically refresh selected products from an authorized source.
+      Manual prices and TSV imports remain optional. No FilaFetch dependency.
 - [x] Filter by store, brand, material, color, net grams and refill.
       Compare pack, unit and kilogram costs with timestamps and product links.
 - [x] Scheduled refresh, recorded lows, daily observations and 30/60/90-day averages.
@@ -279,6 +279,53 @@ are shared by the shop.
 - [x] Preview material savings for one print or a batch.
 - [ ] Live verification with approved US retailer feeds. No credentials,
       retailer agreement or external catalog are bundled.
+
+#### Automatic prices without maintaining a feed
+
+Choose one adapter per instance. Set the environment variables below on the
+server at deployment, never in a tracked file. Check the provider's permission
+for automated lookup, local display and retained history first. Set
+`BAMBUDDY_FILAMENT_APPROVED=yes` only after that check for these five adapters.
+This switch records the operator's decision and grants no rights itself.
+No adapter registers accounts, purchases subscriptions or places orders.
+Unset `BAMBUDDY_FILAMENT_FEED` to stop outbound refreshes.
+
+| BAMBUDDY_FILAMENT_FEED | One-time selection |
+| --- | --- |
+| `polymaker-us` | Built-in US shop. Defaults to `polymaker-petg-translucent`. Optionally set `BAMBUDDY_FILAMENT_PRODUCTS` to product handles from the shop. |
+| `shopify-us` | Set `BAMBUDDY_FILAMENT_STORE` to an authorized HTTPS origin and `BAMBUDDY_FILAMENT_PRODUCTS` to product handles. |
+| `woocommerce-us` | Same store variable. Supply numeric simple product or individual variation IDs supported by the [Woo Store API](https://developer.woocommerce.com/docs/apis/store-api/resources-endpoints/products/). |
+| `jsonld-us` | Same store variable. Supply exact paths beginning with a slash. Requires a single [Product/Offer](https://schema.org/Offer) with USD, brand and explicit availability. |
+| `keepa-us` | Supply uppercase US ASINs and an existing private `KEEPA_API_KEY` with sufficient credits. [Product queries](https://keepa.com/api-docs/product.html) consume one token per requested ASIN per check. Keepa is optional and may cost money. |
+
+Supply one to six comma-separated selections. The origin must be a trusted
+public HTTPS host without credentials or path. Store requests check robots
+rules, do not follow redirects and never use URLs submitted through listing
+forms. A failed selection rejects the entire snapshot. Pick products on one
+store that can finish within 30 seconds. Refresh discovers variants on those
+products, not the entire store. Completed snapshots mark absent offers missing.
+Switching adapters also marks previous automatic offers missing on success.
+
+Shopify matches [product JSON](https://shopify.dev/docs/api/ajax/reference/product)
+against USD structured offers by variant ID, availability and price. The
+Polymaker parser matched 11 variants of PETG Translucent in a local check of
+store responses on 2026-12-31, including Clear at $18.99 for 1 kg. This tests
+compatibility only. Review [Polymaker terms, section 10](https://shop.polymaker.com/policies/terms-of-service)
+and obtain any required permission before enabling. No supplier authorization
+is bundled. WooCommerce, generic JSON-LD and Keepa have offline tests only.
+Keepa reports Amazon and New offers separately, never as direct manufacturer
+prices. New offers can include Amazon. Unavailable series show last known
+price. History accumulates locally from refreshes. No Keepa backfill, search
+or credit purchase. Check your quota before enabling scheduled lookups.
+
+Open **Business → Filament Deals**, check the source name and use **Refresh
+feed**. Check the linked variant and shipping before relying on any estimate.
+Use **Needs pack review** to confirm missing net grams and spool count once
+for a uniform pack. Do not confirm mixed bundles. The override persists on
+refresh. A contradictory pack causes the refresh to fail safely. Review daily
+trends in each offer's history. Sort by USD/kg, USD/spool or change relative
+to the displayed 30-day average. Never rely on automatic estimates as the
+landed cost paid for physical inventory.
 
 #### Getting started without a feed
 
@@ -316,7 +363,7 @@ feed for the three priority stores. Use manual observations until authorized.
 | Bambu Lab | [Affiliate link instructions](https://cdn1.bambulab.com/file/Create%20Affiliate%20Links.pdf) | Link creation does not grant a pricing API. No undocumented endpoints. |
 | Adafruit | [Product API](https://www.adafruit.com/products_api) | Optional PLA category adapter. Obtain written approval for this app, display, history and refresh frequency before enabling it. |
 
-Other stores including Amazon, AliExpress, Polymaker, Overture, Flashforge,
+Other stores including AliExpress, Overture, Flashforge,
 Anycubic and Micro Center can be tracked manually or in an authorized
 multi-store feed. No automatic checkout or marketplace scraping is implemented.
 
@@ -353,7 +400,7 @@ as a whole. The last good timestamp remains visible after a failed attempt.
 
 Refresh runs every 12 hours by default. Change the interval to 1–168 hours
 in the panel, within the provider agreement. The background monitor wakes
-every five minutes. Manual requests have a five-minute cooldown. Failures
+every five minutes. Manual requests respect the same interval. Failures
 back off and honor Retry-After. Run one application scheduler per database.
 If a source withdraws access, disable the source and remove affected cached
 data in accordance with its terms.
@@ -362,7 +409,8 @@ data in accordance with its terms.
 
 Enable **Messages from connected apps** on the desired notification providers.
 Saving a target checks immediately. Further messages require the condition to
-clear and become true again. Delivery is best effort, with a database claim
+clear and become true again, or a new observation at a lower total at least
+72 hours after the last trigger. Delivery is best effort, with a database claim
 before sending to avoid duplicates. Check the notification log for failures.
 An optional grams threshold sums remaining net weight of non-archived
 internal spools matching brand, material and color case-insensitively.

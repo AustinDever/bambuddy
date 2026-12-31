@@ -15,13 +15,13 @@ const entry = {
   averages: {}, history: [], checked: '2026-12-31T12:00:00Z',
 };
 
-async function openBoard() {
+async function openBoard(automatic = false) {
   const instance = createInstance();
   await instance.init({ lng: 'en', resources: { en: { customBusiness } } });
   const user = userEvent.setup();
   vi.spyOn(filamentDealsApi, 'list').mockResolvedValue({
     items: [entry, { ...entry, id: 2, color: 'Red', count: null, per_kg: null, stale: true }],
-    internal: true, usd: true, configured: false,
+    internal: true, usd: true, configured: automatic, provider: automatic ? 'Polymaker US' : null, hours: 12,
   });
   const save = vi.spyOn(filamentDealsApi, 'save').mockResolvedValue({});
   render(<QueryClientProvider client={new QueryClient()}>
@@ -34,6 +34,16 @@ async function openBoard() {
 
 describe('Filament Deals', () => {
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+  it('requests a provider refresh without submitting prices or store URLs', async () => {
+    const { user, save } = await openBoard(true);
+    expect(screen.getByText(/Automatic source · Polymaker US/)).toBeTruthy();
+    await user.click(screen.getByRole('checkbox', { name: 'Needs pack review' }));
+    expect(screen.queryByText(/Sample · PLA · Black/)).toBeNull();
+    expect(screen.getByText(/Sample · PLA · Red/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Refresh feed' }));
+    expect(save).toHaveBeenCalledWith('/refresh', 'POST', {});
+  });
 
   it('flags incomplete offers, filters and previews savings without writes', async () => {
     const { user, save } = await openBoard();
