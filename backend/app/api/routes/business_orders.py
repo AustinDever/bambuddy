@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.orm.exc import StaleDataError
 
-from backend.app.core.auth import RequireAdminIfAuthEnabled
+from backend.app.core.auth import RequireAdminIfAuthEnabled, require_admin_if_auth_enabled
 from backend.app.core.database import Base, get_db
 from backend.app.models.business_product import BusinessProduct, StockMovement
 from backend.app.schemas.not_null import IgnoresNullForRequiredColumns
@@ -163,7 +163,7 @@ async def create_order(data: OrderIn, db: DB):
 
 
 @router.post("/orders/{key}")
-async def change_order(key: Key, data: Change, db: DB, actor=RequireAdminIfAuthEnabled()):
+async def change_order(key: Key, data: Change, db: DB, actor=Depends(require_admin_if_auth_enabled)):
     row = await current(db, Sale, key, data.revision)
     allowed = {"open": {"allocate", "cancel"}, "production": {"allocate", "cancel"},
                "ready": {"ship", "cancel"}, "shipped": {"complete"}}
