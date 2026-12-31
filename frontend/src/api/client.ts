@@ -10757,6 +10757,12 @@ export interface BusinessQrScan {
   balance: number | null;
 }
 
+export const filamentDealsApi = {
+  list: <T>() => request<T>('/business/products/deals'),
+  save: (path: string, method: 'PUT' | 'POST', data: object) =>
+    request<unknown>(`/business/products/deals${path}`, { method, body: JSON.stringify(data) }),
+};
+
 export const qrApi = {
   label: (kind: BusinessQrLabel['kind'], targetId: number) =>
     request<BusinessQrLabel>(`/business/qr/${kind}/${targetId}`),

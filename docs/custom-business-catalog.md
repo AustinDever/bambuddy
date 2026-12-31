@@ -262,20 +262,134 @@ pending. Older builds do not enforce the shipment locks.
 
 ## Business roadmap
 
-### Planned · Filament Deals
+### Filament Deals · US and USD
 
-Optional, mobile-friendly US price comparison and restocking. Start with USD.
+Open **Business → Filament Deals**. With authentication enabled this is an
+administrator feature. Receiving also requires inventory update permission.
+Enable authentication before exposing the instance. Favorites and targets
+are shared by the shop.
 
-- [ ] Verify permitted feeds or APIs for ELEGOO, SUNLU and Bambu Lab. Evaluate
-      Amazon, AliExpress, Polymaker, Overture, Flashforge, Anycubic and Micro
-      Center as coverage expands. No FilaFetch account dependency.
-- [ ] Filter by store, brand, material, color, weight and refill. Show pack
-      total, cost per spool and kilogram, shipping when known, product link
-      and last check. Flag stale prices and unverified pack sizes.
-- [ ] Schedule configurable refreshes. Show price history, recorded lows
-      and 30-, 60- and 90-day averages.
-- [ ] Add favorites, price targets and deduplicated Bambuddy notifications
-      with optional low-stock conditions.
-- [ ] Confirm quantity and actual landed cost before adding spools to
-      inventory. Never place orders automatically.
-- [ ] Preview per-print and batch savings without rewriting historical costs.
+- [x] Manual prices and configurable, authorized feed ingestion with no
+      FilaFetch dependency. See the permission limits below.
+- [x] Filter by store, brand, material, color, net grams and refill.
+      Compare pack, unit and kilogram costs with timestamps and product links.
+- [x] Scheduled refresh, recorded lows, daily observations and 30/60/90-day averages.
+- [x] Favorites, target notifications and optional low-stock limits.
+- [x] Confirm received units and landed cost before creating internal spools.
+- [x] Preview material savings for one print or a batch.
+- [ ] Live verification with approved US retailer feeds. No credentials,
+      retailer agreement or external catalog are bundled.
+
+#### Getting started without a feed
+
+Choose **Track a price manually**, paste a public HTTPS product link and
+record the price for the entire pack. Use the same net filament weight for
+each unit. Leave the weight or pack count blank if uncertain. Treat mixed
+packs as unverified. Enter zero only for known free shipping. Use
+**Update manual price or availability** on the same listing for later
+observations. A different size or variant needs a separate listing.
+
+Unit and kilogram estimates divide pack price plus known shipping by units
+and total net weight respectively. Unknown shipping is excluded and labeled.
+Taxes, coupons and conditional discounts are excluded unless already included
+in the entered price. Compare like for like. Prices use integer USD cents
+rounded half up for display. Targets compare the unrounded ratio. The savings
+preview compares displayed USD/kg against a manually entered baseline and
+never changes a saved estimate or a previous print.
+
+History stores the last available USD/kg observation per UTC day for up to
+90 observed days. Averages use only observed days inside each calendar window.
+The recorded low includes earlier and intraday observations. Unavailable or
+unverified offers do not contribute. Missing feed rows and observations older
+than 48 hours are stale and cannot trigger new alerts. A timestamp records a
+successful check, not when the merchant changed a price.
+
+#### Price source permissions and setup
+
+Source review on 2026-12-31 found no confirmed unrestricted price-tracking
+feed for the three priority stores. Use manual observations until authorized.
+
+| Store | Access checked | Integration status |
+| --- | --- | --- |
+| ELEGOO | [US affiliate program](https://us.elegoo.com/pages/elegoo-affiliate-impact-awin) | Confirm catalog access, retention and price-display rights separately. |
+| SUNLU | [Terms](https://www.sunlu.com/policies/agreement) | Automated data use requires authorization. No storefront scraping. |
+| Bambu Lab | [Affiliate link instructions](https://cdn1.bambulab.com/file/Create%20Affiliate%20Links.pdf) | Link creation does not grant a pricing API. No undocumented endpoints. |
+| Adafruit | [Product API](https://www.adafruit.com/products_api) | Optional PLA category adapter. Obtain written approval for this app, display, history and refresh frequency before enabling it. |
+
+Other stores including Amazon, AliExpress, Polymaker, Overture, Flashforge,
+Anycubic and Micro Center can be tracked manually or in an authorized
+multi-store feed. No automatic checkout or marketplace scraping is implemented.
+
+Set **one** runtime source on the application container and restart during
+the planned manual deployment. Leave it unset for manual-only tracking.
+
+1. Set `BAMBUDDY_FILAMENT_FEED` to a trusted credential-free HTTPS endpoint
+   serving a complete UTF-8 tab-delimited snapshot. Only an operator sets
+   this URL. No embedded credentials, query, fragment, redirects or compression.
+   Limit the snapshot to 500 offers and 2 MB. A local network feed must have
+   a trusted TLS certificate. Use only data authorized for comparison, history
+   and alerts. This is a normalized format using [merchant TSV conventions](https://support.google.com/merchants/answer/14989239),
+   with explicit pack metadata. It is not a generic storefront URL.
+2. Alternatively, with Adafruit permission only, set `BAMBUDDY_FILAMENT_FEED=adafruit-pla`,
+   `BAMBUDDY_ADAFRUIT_APPROVED=yes` and `BAMBUDDY_FEED_CONTACT` to the approved
+   operator contact for the outbound User-Agent. This makes a single category
+   785 request per refresh. Only explicitly recognized single-spool 1.75 mm PLA
+   listings are imported. Shipping weight is never used for net weight. Data
+   from Adafruit is attributed on each card. This adapter was tested against
+   synthetic responses only. No approval or live access is claimed.
+
+TSV example with synthetic data (literal tabs, one header and one row)
+
+```tsv
+id	store	link	brand	material	color	refill	price	availability	spools	grams_per_spool	pack_shipping
+example-1	Example	https://example.invalid/item	Sample	PLA	Black	no	19.99 USD	in_stock	2	500	1.00 USD
+```
+
+Use globally unique persistent IDs across stores and variants. Supply a new
+ID when changing pack identity. Use yes/no for refill, in_stock/out_of_stock
+for availability, and current effective USD pack price. Blank spools,
+grams_per_spool and pack_shipping are unknown. Invalid snapshots roll back
+as a whole. The last good timestamp remains visible after a failed attempt.
+
+Refresh runs every 12 hours by default. Change the interval to 1–168 hours
+in the panel, within the provider agreement. The background monitor wakes
+every five minutes. Manual requests have a five-minute cooldown. Failures
+back off and honor Retry-After. Run one application scheduler per database.
+If a source withdraws access, disable the source and remove affected cached
+data in accordance with its terms.
+
+#### Alerts and receiving
+
+Enable **Messages from connected apps** on the desired notification providers.
+Saving a target checks immediately. Further messages require the condition to
+clear and become true again. Delivery is best effort, with a database claim
+before sending to avoid duplicates. Check the notification log for failures.
+An optional grams threshold sums remaining net weight of non-archived
+internal spools matching brand, material and color case-insensitively.
+No matching spools means zero. Refill and mounted stock of that color count
+together. Spoolman mode disables stock conditions and receiving.
+
+After physical receipt, enter individual units and the actual total including
+tax, shipping and discounts. Confirm the review dialog. This writes standard
+internal spools and an idempotency receipt in the same transaction. The
+existing inventory field stores cost/kg based on actual cents and received
+net grams. Check tare weights before weighing refills. If a response is lost,
+inspect inventory and receipt notes before starting a new submission.
+
+#### Backup and validation
+
+Startup adds `custom_filament_deals`, `custom_filament_refresh` and
+`custom_filament_receipts` through SQLAlchemy metadata. Preserve the full
+SQLite database or PostgreSQL dump with spool and settings tables together.
+Keep source configuration outside backups of the repository. After a restore
+check listing IDs, history, favorites, receipt notes and spool counts before
+reenabling feed updates. For rollback restore a pre-change backup and the
+previous image together.
+
+Smoke-test on a disposable database. With no feed, add the example offer,
+check $10.50 each and $20.99/kg, filter by color, and preview a batch.
+Save a $21/kg target twice and check for one alert. Raise the price, then
+lower it to rearm. Cancel a receipt and check no inventory change. Confirm
+two 500 g units for $25.79 and check both costs are $25.79/kg. With an
+authorized test endpoint verify refresh, missing rows and malformed data
+handling. No purchase, postage or printer dispatch is part of these tests.
