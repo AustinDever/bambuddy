@@ -10803,3 +10803,11 @@ export const productDetailsApi = {
   adjust: (id: number, data: StockChange & { expected_revision: number }) =>
     request<Movement>(`/business/products/${id}/stock`, { method: 'POST', body: JSON.stringify(data) }),
 };
+
+type SavedEstimate = import('../utils/profitability').EstimateRecord;
+
+export const estimateApi = {
+  get: (id: number) => request<SavedEstimate | null>(`/business/products/${id}/estimate`),
+  save: (id: number, data: SavedEstimate) =>
+    request<SavedEstimate>(`/business/products/${id}/estimate`, { method: 'PUT', body: JSON.stringify(data) }),
+};

@@ -242,3 +242,41 @@ async def test_finished_stock_ledger(async_client):
     assert (await async_client.put(url, json={**PRODUCT, "active": False})).status_code == 200
     assert (await async_client.post(stock, json={**data, "expected_revision": 2})).status_code == 409
     assert (await async_client.get(stock)).json()["balance"] == 3
+
+
+@pytest.mark.asyncio
+async def test_estimate_revision_and_validation(async_client):
+    product = (await async_client.post(BASE, json=PRODUCT)).json()
+    url = f"{BASE}/{product['id']}/estimate"
+    assert (await async_client.get(url)).json() is None
+    inputs = {
+        **COSTS,
+        "grams": 100,
+        "kg_cents": 2000,
+        "print_minutes": 120,
+        "watts": 100,
+        "kwh_mills": 150,
+        "labor_minutes": 10,
+        "other_cents": 0,
+        "freight_cents": 500,
+        "shipping_cents": 300,
+        "marketplace": "etsy",
+        "fee_bps": 1000,
+        "fixed_cents": 45,
+        "reserve_bps": 0,
+        "margin_bps": 3000,
+    }
+    for bad in ({"grams": -1}, {"watts": True}, {"margin_bps": 9000}, {"print_minutes": 0}, {"foo": 1}):
+        assert (await async_client.put(url, json={"revision": 0, "inputs": {**inputs, **bad}})).status_code == 422
+    data = {"revision": 0, "inputs": inputs}
+    assert (await async_client.put(url, json={**data, "revision": None})).status_code == 422
+    assert (await async_client.put(url, json={**data, "inputs": None})).status_code == 422
+    assert (await async_client.put(url, json=data)).json() == {**data, "revision": 1}
+    assert (await async_client.put(url, json=data)).status_code == 409
+    data["revision"] = 1
+    inputs["freight_cents"] = 600
+    assert (await async_client.put(url, json=data)).status_code == 200
+    assert (await async_client.put(url, json=data)).status_code == 409
+    assert (await async_client.get(url)).json() == {**data, "revision": 2}
+    await async_client.put(f"{BASE}/{product['id']}", json={**PRODUCT, "active": False})
+    assert (await async_client.put(url, json={**data, "revision": 2})).status_code == 409

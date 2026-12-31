@@ -47,8 +47,7 @@ unchanged. The API does not yet provide order or shipping logic.
 
 Open **Business → Business settings** to save shop-wide labor per hour,
 machine wear per print hour and packaging per order. Blank clears an estimate.
-Zero explicitly records no cost. These estimates do not change selling prices
-or calculate profit yet.
+Zero explicitly records no cost. These rates feed the calculator without changing selling prices.
 
 GET and PUT /api/v1/business/products/defaults share catalog access controls.
 PUT replaces all three fields (labor_hour_cents, wear_hour_cents,
@@ -112,7 +111,7 @@ the product and verify both movements remain.
 - [x] API for linking accessible library files and plates with quantities.
 - [x] Product file and plate selector in the catalog interface.
 - [x] Finished stock adjustments and movement history.
-- [ ] Profitability calculator, per-product defaults and manual freight.
+- [x] Profitability calculator, per-product defaults and manual freight.
 - [ ] EasyPost quote-only integration and parcel templates.
 - [ ] Protected customer records, manual orders and production workflow.
 - [ ] Confirmed fulfillment, recovery and manual external labels.
@@ -120,3 +119,43 @@ the product and verify both movements remain.
 - [ ] Authorized Etsy and eBay imports with manual fallback.
 - [ ] Analytics.
 - [ ] End-to-end tests and verified deployment and recovery guide.
+
+## Phase 2 · Profitability
+
+Open **Business → Profitability** on a SKU. Estimate one unit per order.
+Manually sum grams and machine minutes across the required quantities of all
+components. Include purge and use the weighted average USD/kg for mixed
+materials. Use average watts and USD/kWh. Machine wear includes maintenance
+and depreciation. Blank shop overrides follow current settings, even after
+saving. Zero overrides a shop amount. Enter applicable fees for the chosen
+channel. Changing the channel label does not look up or replace fee rates.
+
+Costs round to cents by line. The variable fee and reserve are rounded
+together on pretax revenue, with any rounding difference assigned to the
+reserve. Profit equals revenue minus all costs. Margin divides profit by
+revenue. Profit per printer hour uses total printer time. Price floors round
+up the base cost divided by the fraction remaining after fees, reserve and
+desired margin (zero for break-even), then subtract buyer shipping, minimum
+zero. These are conservative estimates before percentage rounding. Taxes,
+live postage quotes and sales history are outside this calculator.
+
+GET and PUT /api/v1/business/products/{id}/estimate use catalog permissions.
+GET returns null until saved. PUT sends inputs and current revision (0 for
+first save). Conflicts return 409. Only one scenario is saved per product.
+Amounts use cents except electricity in thousandths of a dollar, percentages
+in basis points. Trial price is temporary. No change to listings, files,
+printer commands or stock. Back up the database before upgrading. Startup
+adds custom_business_estimates on SQLite and PostgreSQL. An older image
+leaves this table unused.
+
+### LXC acceptance test
+
+1. Set shop rates to $18 labor/hour, $0.50 wear/hour and $1 packaging.
+2. Try a $22 item with 100 g at $20/kg, 120 minutes at 100 W and $0.15/kWh,
+   10 labor minutes, $5 freight, $3 buyer shipping, 10% plus $0.45 fees,
+   zero reserve and extras, and a 30% target.
+3. Verify $14.98 total cost, $10.02 profit, 40.08% margin, $5.01 per hour,
+   $10.87 break-even and $17.80 target. Save and reload. The trial price
+   should revert to the catalog value. Check that stock is unchanged.
+4. Override wear with zero and verify cost drops by $1. Try saving from
+   a stale second tab and confirm the newer estimate is protected.

@@ -89,3 +89,35 @@ class StockResponse(BaseModel):
     balance: int
     revision: int
     movements: list[MovementResponse]
+
+
+class EstimateInputs(BaseModel):
+    """Scaled integers only. Null overrides inherit the current shop rate."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    grams: int = Field(ge=0, le=1000000)
+    kg_cents: int = Field(ge=0, le=10000000)
+    print_minutes: int = Field(gt=0, le=1000000)
+    watts: int = Field(ge=0, le=100000)
+    kwh_mills: int = Field(ge=0, le=100000)
+    labor_minutes: int = Field(ge=0, le=1000000)
+    labor_hour_cents: int | None = Field(ge=0, le=2147483647)
+    wear_hour_cents: int | None = Field(ge=0, le=2147483647)
+    packaging_order_cents: int | None = Field(ge=0, le=2147483647)
+    other_cents: int = Field(ge=0, le=2147483647)
+    freight_cents: int = Field(ge=0, le=2147483647)
+    shipping_cents: int = Field(ge=0, le=2147483647)
+    marketplace: str = Field(pattern=r"^(direct|etsy|ebay|other)$")
+    fee_bps: int = Field(ge=0, lt=10000)
+    fixed_cents: int = Field(ge=0, le=2147483647)
+    reserve_bps: int = Field(ge=0, lt=10000)
+    margin_bps: int = Field(ge=0, lt=10000)
+
+
+class EstimateRecord(IgnoresNullForRequiredColumns):
+    __orm_table__ = "custom_business_estimates"
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    revision: int = Field(ge=0, lt=2147483647)
+    inputs: EstimateInputs

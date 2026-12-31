@@ -1,7 +1,9 @@
 """Custom business product catalog, separate from Bambuddy's print inventory."""
 
+import json
+
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -9,12 +11,19 @@ from backend.app.api.routes.library import _ensure_library_file_visible, get_lib
 from backend.app.core.auth import RequireAdminIfAuthEnabled, require_ownership_permission
 from backend.app.core.database import get_db
 from backend.app.core.permissions import Permission
-from backend.app.models.business_product import BusinessCostDefaults, BusinessProduct, BusinessProductFile, StockMovement
+from backend.app.models.business_product import (
+    BusinessCostDefaults,
+    BusinessProduct,
+    BusinessProductFile,
+    ProductEstimate,
+    StockMovement,
+)
 from backend.app.models.library import LibraryFile
 from backend.app.schemas.business_product import (
     BusinessProductIn,
     BusinessProductResponse,
     CostDefaults,
+    EstimateRecord,
     MovementResponse,
     ProductFileIn,
     ProductFileResponse,
@@ -294,3 +303,44 @@ async def adjust_stock(
         await db.rollback()
         raise HTTPException(status_code=409, detail=conflict) from exc
     return response
+
+
+@router.get("/{product_id}/estimate", response_model=EstimateRecord | None)
+async def get_estimate(product_id: int, db: AsyncSession = Depends(get_db, scope="function")):
+    await _get_product(db, product_id)
+    row = await db.get(ProductEstimate, product_id)
+    if row is None:
+        return None
+    return {"revision": row.revision, "inputs": json.loads(row.inputs_json)}
+
+
+@router.put("/{product_id}/estimate", response_model=EstimateRecord)
+async def save_estimate(
+    product_id: int,
+    data: EstimateRecord,
+    db: AsyncSession = Depends(get_db, scope="function"),
+):
+    product = await _get_product(db, product_id)
+    if not product.active:
+        raise HTTPException(status_code=409, detail="Archived products are read-only")
+    if data.inputs.fee_bps + data.inputs.reserve_bps + data.inputs.margin_bps >= 10000:
+        raise HTTPException(status_code=422, detail="Fees, reserve and margin must total less than 100%")
+    revision = data.revision + 1
+    payload = data.inputs.model_dump_json()
+    conflict = "Estimate changed. Reload before saving."
+    if data.revision == 0:
+        db.add(ProductEstimate(product_id=product_id, revision=revision, inputs_json=payload))
+    else:
+        result = await db.execute(
+            update(ProductEstimate)
+            .where(ProductEstimate.product_id == product_id, ProductEstimate.revision == data.revision)
+            .values(revision=revision, inputs_json=payload)
+        )
+        if result.rowcount != 1:
+            raise HTTPException(status_code=409, detail=conflict)
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail=conflict) from exc
+    return {"revision": revision, "inputs": data.inputs}

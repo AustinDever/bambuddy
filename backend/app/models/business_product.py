@@ -73,3 +73,15 @@ class StockMovement(Base):
     reason: Mapped[str] = mapped_column(String(255))
     actor_id: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(UTC).replace(tzinfo=None))
+
+
+class ProductEstimate(Base):
+    """One versioned set of validated calculator inputs per SKU."""
+
+    __tablename__ = "custom_business_estimates"
+
+    product_id: Mapped[int] = mapped_column(
+        ForeignKey("custom_business_products.id", ondelete="CASCADE"), primary_key=True
+    )
+    revision: Mapped[int] = mapped_column(Integer)
+    inputs_json: Mapped[str] = mapped_column(Text)

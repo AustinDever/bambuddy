@@ -4,6 +4,7 @@ import { Archive, Package, Pencil, Plus, RotateCcw, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next';
 import { businessDefaultsApi, businessProductsApi, type BusinessCostDefaults, type BusinessProduct, type BusinessProductInput } from '../api/client';
 import { ProductDetails } from './ProductDetails';
+import { Profitability } from './Profitability';
 import { Button } from '../components/Button';
 import { Card, CardContent } from '../components/Card';
 import { useToast } from '../contexts/ToastContext';
@@ -184,6 +185,7 @@ export function BusinessProductsPage() {
   const [includeArchived, setIncludeArchived] = useState(false);
   const [page, setPage] = useState(0);
   const [expanded, setExpanded] = useState<number | null>(null);
+  const [pricing, setPricing] = useState<number | null>(null);
   const [editor, setEditor] = useState<BusinessProduct | 'new' | null>(null);
   const products = useQuery({
     queryKey: [...queryPrefix, search.trim(), includeArchived, page],
@@ -289,6 +291,10 @@ export function BusinessProductsPage() {
                     <p className="font-medium text-white tabular-nums">{product.price_cents === null ? t('priceNotSet') : money.format(product.price_cents / 100)}</p>
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="secondary" aria-expanded={pricing === product.id}
+                      onClick={() => setPricing(pricing === product.id ? null : product.id)}>
+                      {t("profitability")}
+                    </Button>
                     <Button size="sm" variant="secondary" aria-expanded={expanded === product.id}
                       onClick={() => setExpanded(expanded === product.id ? null : product.id)}>
                       {t('filesStock')}
@@ -304,6 +310,7 @@ export function BusinessProductsPage() {
                       {t(product.active ? 'archive' : 'reactivate')}
                     </Button>
                   </div>
+                  {pricing === product.id && <Profitability product={product} />}
                   {expanded === product.id && <ProductDetails product={product} />}
                 </li>
               ))}
