@@ -1,6 +1,6 @@
 """Product catalog for the custom business module."""
 
-from datetime import datetime
+from datetime import UTC, datetime
 
 from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
@@ -54,3 +54,22 @@ class BusinessProductFile(Base):
     # A non-null key keeps whole-file links unique on both SQLite and PostgreSQL.
     plate_index: Mapped[int] = mapped_column(Integer, default=-1)
     quantity: Mapped[int] = mapped_column(Integer)
+
+
+class StockMovement(Base):
+    """Append-only ledger. Only one writer can advance a given product revision."""
+
+    __tablename__ = "custom_business_stock_movements"
+    __table_args__ = (
+        UniqueConstraint("product_id", "revision", name="uq_business_stock_revision"),
+        CheckConstraint("balance >= 0 AND delta <> 0 AND revision > 0", name="ck_business_stock_values"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("custom_business_products.id"))
+    revision: Mapped[int] = mapped_column(Integer)
+    delta: Mapped[int] = mapped_column(Integer)
+    balance: Mapped[int] = mapped_column(Integer)
+    reason: Mapped[str] = mapped_column(String(255))
+    actor_id: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(UTC).replace(tzinfo=None))

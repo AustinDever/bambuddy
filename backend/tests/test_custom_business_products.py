@@ -118,7 +118,16 @@ async def test_access_requires_admin_when_auth_enabled(async_client, db_session)
     admin = create_access_token({"sub": "catalog-admin"})
     headers = {"Authorization": f"Bearer {admin}"}
     assert (await async_client.put(DEFAULTS, json=COSTS, headers=headers)).status_code == 200
-    assert (await async_client.post(BASE, json=PRODUCT, headers=headers)).status_code == 201
+    created = await async_client.post(BASE, json=PRODUCT, headers=headers)
+    assert created.status_code == 201
+    stock = f"{BASE}/{created.json()['id']}/stock"
+    data = {"delta": 3, "expected_revision": 0, "reason": "Opening count"}
+    assert (await async_client.get(stock)).status_code == 401
+    other = {"Authorization": f"Bearer {reader}"}
+    assert (await async_client.post(stock, json=data, headers=other)).status_code == 403
+    move = await async_client.post(stock, json=data, headers=headers)
+    assert move.status_code == 201, move.text
+    assert move.json()["actor_id"] is not None
     assert (await async_client.get(BASE, headers=headers)).status_code == 200
 
 
@@ -177,6 +186,11 @@ async def test_product_files(async_client, db_session, tmp_path):
     await db_session.commit()
     product = (await async_client.post(BASE, json=PRODUCT)).json()
     url = f"{BASE}/{product['id']}/files"
+    choices = f"{BASE}/{product['id']}/choices"
+    assert (await async_client.get(choices, params={"search": "HOLDER"})).json() == [
+        {"id": file_id, "filename": path.name}
+    ]
+    assert (await async_client.get(choices, params={"search": "%"})).json() == []
     payload = {"file_id": file_id, "quantity": 2}
     for quantity in (0, -1, True, 1.5):
         assert (await async_client.post(url, json={**payload, "quantity": quantity})).status_code == 422
@@ -194,3 +208,37 @@ async def test_product_files(async_client, db_session, tmp_path):
     assert (await async_client.delete(f"{BASE}/{product['id'] + 1}/files/{link_id}")).status_code == 404
     assert (await async_client.delete(f"{url}/{link_id}")).status_code == 204
     assert (await async_client.get(url)).json() == [plate.json()]
+
+
+@pytest.mark.asyncio
+async def test_finished_stock_ledger(async_client):
+    product = (await async_client.post(BASE, json=PRODUCT)).json()
+    url = f"{BASE}/{product['id']}"
+    stock = f"{url}/stock"
+    empty = {"revision": 0, "balance": 0, "movements": []}
+    assert (await async_client.get(stock)).json() == empty
+    assert (await async_client.get(f"{BASE}/999999/stock")).status_code == 404
+    data = {"delta": 5, "expected_revision": 0, "reason": "  Initial count  "}
+    for bad in (0, -1, 1.5, True, "4", 2147483648):
+        assert (await async_client.post(stock, json={**data, "delta": bad})).status_code == 422
+    assert (await async_client.post(stock, json={**data, "reason": " "})).status_code == 422
+    first = await async_client.post(stock, json=data)
+    assert first.status_code == 201, first.text
+    assert first.json()["reason"] == "Initial count"
+    assert first.json()["actor_id"] is None
+    assert (await async_client.post(stock, json=data)).status_code == 409
+    removal = {"delta": -6, "expected_revision": 1, "reason": "Damaged"}
+    assert (await async_client.post(stock, json=removal)).status_code == 422
+    second = await async_client.post(stock, json={**removal, "delta": -2})
+    assert second.status_code == 201
+    assert (await async_client.get(stock)).json() == {
+        "revision": 2, "balance": 3, "movements": [second.json(), first.json()]
+    }
+    page = (await async_client.get(stock, params={"before": 2})).json()
+    assert page["movements"] == [first.json()]
+    assert page["balance"] == 3
+    other = (await async_client.post(BASE, json={**PRODUCT, "sku": "other"})).json()
+    assert (await async_client.get(f"{BASE}/{other['id']}/stock")).json() == empty
+    assert (await async_client.put(url, json={**PRODUCT, "active": False})).status_code == 200
+    assert (await async_client.post(stock, json={**data, "expected_revision": 2})).status_code == 409
+    assert (await async_client.get(stock)).json()["balance"] == 3

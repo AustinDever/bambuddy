@@ -1,4 +1,4 @@
-# Custom business catalog: foundation
+# Custom business catalog and finished inventory
 
 The custom catalog is deliberately separate from Bambuddy projects, library
 files, spool inventory and print queue. It represents products that the
@@ -41,7 +41,7 @@ description, create and edit products, set a USD selling price, and archive
 or reactivate products. A blank price is not set. Include archived products
 using the checkbox. Results are paginated on the server, 25 at a time.
 The fork-specific interface initially uses English; upstream translations are
-unchanged. The API does not yet provide order/inventory or shipping logic.
+unchanged. The API does not yet provide order or shipping logic.
 
 ## Business settings
 
@@ -72,17 +72,51 @@ association. To change quantity, remove and re-add the link. Trashed files
 stay hidden until restored. Include custom_business_product_files in backups.
 Linking never queues prints or adjusts stock.
 
+## Phase 1 · Files & stock
+
+Expand **Files & stock** on a product. Search across accessible folders by
+filename and choose the whole file or a 3MF plate. The selector uses
+GET /{id}/choices with search and offset (50 rows plus one lookahead).
+Check that the component quantity represents one sellable unit.
+
+Finished stock starts at zero. Use positive units for receipts and negative
+units for removals. Record a reason for every change. To correct a mistake,
+enter a compensating movement. Archived products retain read-only history.
+Stock is independent of spool inventory, file links, and printer activity.
+
+- GET /{id}/stock returns balance, revision and the latest 20 movements.
+  Pass before=<revision> to browse older entries without changing the current balance.
+- POST /{id}/stock accepts e.g. `{"expected_revision":0,"delta":5,"reason":"Opening count"}`.
+  Each entry stores the resulting balance, revision, timestamp, reason and
+  administrator ID (null with authentication off). A unique product/revision
+  pair prevents double counting. After a conflict or uncertain save, refresh
+  and review history before submitting again. Negative balances are rejected.
+
+Startup creates custom_business_stock_movements without altering existing
+tables. Include this ledger in full backups with the catalog and library.
+Rolling the image back leaves the additional table intact. After restore,
+verify the latest count and history for a known SKU, including archived ones.
+
+### Manual verification
+
+On a test installation link one whole file and one plate with quantity two.
+Reload and unlink the plate. Verify the original file remains and no print
+was queued. Add five units, remove two, and confirm three remain after reload.
+Try removing four and verify the balance stays at three. Archive and restore
+the product and verify both movements remain.
+
 ## Custom development checklist
 
 - [x] Catalog API (#3) and catalog interface (#4).
 - [x] Shop-wide cost settings (#5).
 - [x] API for linking accessible library files and plates with quantities.
-- [ ] Product file and plate selector in the catalog interface.
-- [ ] Finished stock adjustments and movement history.
+- [x] Product file and plate selector in the catalog interface.
+- [x] Finished stock adjustments and movement history.
 - [ ] Profitability calculator, per-product defaults and manual freight.
 - [ ] EasyPost quote-only integration and parcel templates.
 - [ ] Protected customer records, manual orders and production workflow.
 - [ ] Confirmed fulfillment, recovery and manual external labels.
 - [ ] Internal QR navigation and printable labels.
 - [ ] Authorized Etsy and eBay imports with manual fallback.
-- [ ] Analytics, end-to-end tests and verified deployment and recovery guide.
+- [ ] Analytics.
+- [ ] End-to-end tests and verified deployment and recovery guide.

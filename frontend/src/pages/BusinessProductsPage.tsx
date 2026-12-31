@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, Package, Pencil, Plus, RotateCcw, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { businessDefaultsApi, businessProductsApi, type BusinessCostDefaults, type BusinessProduct, type BusinessProductInput } from '../api/client';
+import { ProductDetails } from './ProductDetails';
 import { Button } from '../components/Button';
 import { Card, CardContent } from '../components/Card';
 import { useToast } from '../contexts/ToastContext';
@@ -182,6 +183,7 @@ export function BusinessProductsPage() {
   const [search, setSearch] = useState('');
   const [includeArchived, setIncludeArchived] = useState(false);
   const [page, setPage] = useState(0);
+  const [expanded, setExpanded] = useState<number | null>(null);
   const [editor, setEditor] = useState<BusinessProduct | 'new' | null>(null);
   const products = useQuery({
     queryKey: [...queryPrefix, search.trim(), includeArchived, page],
@@ -287,6 +289,10 @@ export function BusinessProductsPage() {
                     <p className="font-medium text-white tabular-nums">{product.price_cents === null ? t('priceNotSet') : money.format(product.price_cents / 100)}</p>
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="secondary" aria-expanded={expanded === product.id}
+                      onClick={() => setExpanded(expanded === product.id ? null : product.id)}>
+                      {t('filesStock')}
+                    </Button>
                     <Button size="sm" variant="secondary" disabled={editor !== null || save.isPending} onClick={() => openEditor(product)}>
                       <Pencil className="w-4 h-4" aria-hidden="true" />{t('translation:common.edit')}
                     </Button>
@@ -298,6 +304,7 @@ export function BusinessProductsPage() {
                       {t(product.active ? 'archive' : 'reactivate')}
                     </Button>
                   </div>
+                  {expanded === product.id && <ProductDetails product={product} />}
                 </li>
               ))}
             </ul>
