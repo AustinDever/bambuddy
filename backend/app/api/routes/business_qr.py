@@ -5,12 +5,13 @@ details, credentials or other business data.
 """
 
 from datetime import UTC, datetime
+import secrets
 
 import qrcode
 from qrcode.image.svg import SvgImage
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import CheckConstraint, ForeignKey, String, UniqueConstraint, select
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, UniqueConstraint, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
