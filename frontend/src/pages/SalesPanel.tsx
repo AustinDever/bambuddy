@@ -16,7 +16,8 @@ interface Order {
   created_at: string; status: string; items: Item[]; profit: number; revenue: number; freight: number;
 }
 type Write = { path: string; data: unknown; method?: string };
-const salesActionLabels: Record<string, string> = { allocate: 'salesAllocate', cancel: 'salesCancel', ship: 'salesShip', complete: 'salesComplete' };\nconst field = 'block w-full rounded-lg border border-bambu-dark-tertiary bg-bambu-dark p-2 text-white';
+const salesActionLabels: Record<string, string> = { allocate: 'salesAllocate', cancel: 'salesCancel', ship: 'salesShip', complete: 'salesComplete' };
+const field = 'block w-full rounded-lg border border-bambu-dark-tertiary bg-bambu-dark p-2 text-white';
 const button = 'border border-bambu-green rounded-lg px-3 py-2 text-white disabled:opacity-40 hover:bg-bambu-dark-tertiary';
 const grid = 'grid gap-3 sm:grid-cols-2 lg:grid-cols-4';
 const usd = (n: number) => (n / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
