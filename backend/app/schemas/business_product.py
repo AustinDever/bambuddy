@@ -57,3 +57,35 @@ class ProductFileIn(BaseModel):
 class ProductFileResponse(ProductFileIn):
     id: int
     filename: str
+
+
+class StockAdjustment(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    expected_revision: int = Field(strict=True, ge=0, lt=2147483647)
+    delta: int = Field(strict=True, ge=-2147483647, le=2147483647)
+    reason: str = Field(min_length=1, max_length=255)
+
+    @field_validator("delta")
+    @classmethod
+    def nonzero(cls, value: int) -> int:
+        if value == 0:
+            raise ValueError("Enter a nonzero adjustment")
+        return value
+
+
+class MovementResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    revision: int
+    delta: int
+    balance: int
+    reason: str
+    actor_id: int | None
+    created_at: datetime
+
+
+class StockResponse(BaseModel):
+    balance: int
+    revision: int
+    movements: list[MovementResponse]

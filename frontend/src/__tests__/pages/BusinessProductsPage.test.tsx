@@ -133,3 +133,57 @@ describe('Business settings', () => {
     expect(await screen.findByLabelText('Packaging per order (USD)')).toHaveValue('1.05');
   });
 });
+
+describe('Product components and stock', () => {
+  it('links a plate by its real index, unlinks it and records finished stock', async () => {
+    const user = userEvent.setup();
+    mockCatalog([sample]);
+    const base = path + '/1';
+    const link = { id: 12, file_id: 7, filename: 'holder.3mf', quantity: 2, plate_index: 4 };
+    let linked = false;
+    let saved = false;
+    let linkBody: unknown;
+    let stockBody: unknown;
+    const movement = { revision: 1, balance: 5, delta: 5, reason: 'Opening count', actor_id: 3, created_at: '2026-01-01T00:00:00' };
+    server.use(
+      http.get(base + '/choices', () => HttpResponse.json([{ id: 7, filename: link.filename }])),
+      http.get('/api/v1/library/files/7/plates', () => HttpResponse.json({ plates: [{ index: 4, name: 'Base' }] })),
+      http.get(base + '/files', () => HttpResponse.json(linked ? [link] : [])),
+      http.post(base + '/files', async ({ request }) => {
+        linkBody = await request.json();
+        linked = true;
+        return HttpResponse.json(link, { status: 201 });
+      }),
+      http.delete(base + '/files/12', () => {
+        linked = false;
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.get(base + '/stock', () => HttpResponse.json(saved
+        ? { balance: 5, revision: 1, movements: [movement] }
+        : { balance: 0, revision: 0, movements: [] })),
+      http.post(base + '/stock', async ({ request }) => {
+        stockBody = await request.json();
+        saved = true;
+        return HttpResponse.json(movement, { status: 201 });
+      }),
+    );
+    render(<BusinessProductsPage />);
+    await user.click(await screen.findByRole('button', { name: 'Files & stock' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: /Library file/ }), await screen.findByRole('option', { name: /holder.3mf/ }));
+    await user.selectOptions(screen.getByRole('combobox', { name: /^Plate/ }), await screen.findByRole('option', { name: /Plate 4/ }));
+    const quantity = screen.getByLabelText('Quantity per product');
+    await user.clear(quantity);
+    await user.type(quantity, '2');
+    await user.click(screen.getByRole('button', { name: 'Link file' }));
+    const unlink = await screen.findByRole('button', { name: 'Unlink' });
+    expect(linkBody).toEqual({ file_id: 7, plate_index: 4, quantity: 2 });
+    await user.click(unlink);
+    await waitFor(() => expect(unlink).not.toBeInTheDocument());
+    await user.type(screen.getByLabelText(/Units to add/), '5');
+    await user.type(screen.getByLabelText('Reason'), 'Opening count');
+    await user.click(screen.getByRole('button', { name: 'Adjust stock' }));
+    expect(await screen.findByText('5 on hand')).toBeInTheDocument();
+    expect(stockBody).toEqual({ delta: 5, expected_revision: 0, reason: 'Opening count' });
+    expect(screen.getByText(/User #3/)).toBeInTheDocument();
+  });
+});

@@ -9,20 +9,24 @@ from backend.app.api.routes.library import _ensure_library_file_visible, get_lib
 from backend.app.core.auth import RequireAdminIfAuthEnabled, require_ownership_permission
 from backend.app.core.database import get_db
 from backend.app.core.permissions import Permission
-from backend.app.models.business_product import BusinessCostDefaults, BusinessProduct, BusinessProductFile
+from backend.app.models.business_product import BusinessCostDefaults, BusinessProduct, BusinessProductFile, StockMovement
 from backend.app.models.library import LibraryFile
 from backend.app.schemas.business_product import (
     BusinessProductIn,
     BusinessProductResponse,
     CostDefaults,
+    MovementResponse,
     ProductFileIn,
     ProductFileResponse,
+    StockAdjustment,
+    StockResponse,
 )
 
+_admin = RequireAdminIfAuthEnabled()
 router = APIRouter(
     prefix="/business/products",
     tags=["custom-business"],
-    dependencies=[RequireAdminIfAuthEnabled()],
+    dependencies=[_admin],
 )
 
 
@@ -205,3 +209,88 @@ async def remove_product_file(
     _ensure_library_file_visible(await db.get(LibraryFile, link.file_id), *auth_result)
     await db.delete(link)
     await db.commit()
+
+
+@router.get("/{product_id}/choices")
+async def file_choices(
+    product_id: int,
+    search: str = Query(default="", max_length=255),
+    offset: int = Query(default=0, ge=0),
+    db: AsyncSession = Depends(get_db, scope="function"),
+    auth_result=Depends(_library_read),
+):
+    """Compact, cross-folder selection with the same access rules as linked files."""
+    await _get_product(db, product_id)
+    user, can_read_all = auth_result
+    query = LibraryFile.active()
+    if not can_read_all:
+        if user is None:
+            return []
+        query = query.where(LibraryFile.created_by_id == user.id)
+    query = query.where(func.lower(LibraryFile.filename).contains(search.strip().lower(), autoescape=True))
+    rows = await db.scalars(query.order_by(LibraryFile.filename, LibraryFile.id).offset(offset).limit(51))
+    return [{"id": row.id, "filename": row.filename} for row in rows]
+
+
+def _history(product_id: int):
+    return (
+        select(StockMovement)
+        .where(StockMovement.product_id == product_id)
+        .order_by(StockMovement.revision.desc())
+    )
+
+
+@router.get("/{product_id}/stock", response_model=StockResponse)
+async def get_stock(
+    product_id: int,
+    before: int | None = Query(default=None, gt=0, le=2147483647),
+    db: AsyncSession = Depends(get_db, scope="function"),
+):
+    await _get_product(db, product_id)
+    query = _history(product_id)
+    latest = await db.scalar(query.limit(1))
+    if before is not None:
+        query = query.where(StockMovement.revision < before)
+    if latest is not None:
+        query = query.where(StockMovement.revision <= latest.revision)
+    return {
+        "balance": latest.balance if latest else 0,
+        "revision": latest.revision if latest else 0,
+        "movements": (await db.scalars(query.limit(20))).all() if latest else [],
+    }
+
+
+@router.post("/{product_id}/stock", response_model=MovementResponse, status_code=201)
+async def adjust_stock(
+    product_id: int,
+    data: StockAdjustment,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    actor=_admin,
+):
+    product = await _get_product(db, product_id)
+    if not product.active:
+        raise HTTPException(status_code=409, detail="Reactivate this product before adjusting stock")
+    latest = await db.scalar(_history(product_id).limit(1))
+    conflict = "Stock changed. Refresh the balance and check history before retrying."
+    if data.expected_revision != (latest.revision if latest else 0):
+        raise HTTPException(status_code=409, detail=conflict)
+    balance = (latest.balance if latest else 0) + data.delta
+    if not 0 <= balance <= 2147483647:
+        raise HTTPException(status_code=422, detail="Resulting stock must be between 0 and 2147483647")
+    movement = StockMovement(
+        product_id=product_id,
+        revision=data.expected_revision + 1,
+        delta=data.delta,
+        balance=balance,
+        reason=data.reason,
+        actor_id=actor.id if actor else None,
+    )
+    db.add(movement)
+    try:
+        await db.flush()
+        response = MovementResponse.model_validate(movement)
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail=conflict) from exc
+    return response

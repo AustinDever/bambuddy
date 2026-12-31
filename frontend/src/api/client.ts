@@ -10768,3 +10768,38 @@ export const businessDefaultsApi = {
     method: 'PUT', body: JSON.stringify(data),
   }),
 };
+
+interface ComponentLink {
+  file_id: number;
+  plate_index: number | null;
+  quantity: number;
+}
+
+interface StockChange {
+  delta: number;
+  reason: string;
+}
+
+interface Movement extends StockChange {
+  revision: number;
+  balance: number;
+  created_at: string;
+  actor_id: number | null;
+}
+
+export const productDetailsApi = {
+  choices: (id: number, search: string, offset: number) =>
+    request<{ id: number; filename: string }[]>(`/business/products/${id}/choices?${new URLSearchParams({ search, offset: String(offset) })}`),
+  links: (id: number) =>
+    request<(ComponentLink & { id: number; filename: string })[]>(`/business/products/${id}/files`),
+  link: (id: number, data: ComponentLink) =>
+    request<ComponentLink>(`/business/products/${id}/files`, { method: 'POST', body: JSON.stringify(data) }),
+  unlink: (id: number, linkId: number) =>
+    request<void>(`/business/products/${id}/files/${linkId}`, { method: 'DELETE' }),
+  stock: (id: number, before?: number) =>
+    request<{ balance: number; revision: number; movements: Movement[] }>(
+      `/business/products/${id}/stock${before ? '?before=' + before : ''}`
+    ),
+  adjust: (id: number, data: StockChange & { expected_revision: number }) =>
+    request<Movement>(`/business/products/${id}/stock`, { method: 'POST', body: JSON.stringify(data) }),
+};
