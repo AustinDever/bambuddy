@@ -85,3 +85,16 @@ class ProductEstimate(Base):
     )
     revision: Mapped[int] = mapped_column(Integer)
     inputs_json: Mapped[str] = mapped_column(Text)
+
+
+class ParcelTemplate(Base):
+    """Reusable packed dimensions and weight in hundredths of inches and ounces."""
+
+    __tablename__ = "custom_business_parcels"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(80), unique=True)
+    length: Mapped[int] = mapped_column(Integer)
+    width: Mapped[int] = mapped_column(Integer)
+    height: Mapped[int] = mapped_column(Integer)
+    weight: Mapped[int] = mapped_column(Integer)

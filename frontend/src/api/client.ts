@@ -10811,3 +10811,32 @@ export const estimateApi = {
   save: (id: number, data: SavedEstimate) =>
     request<SavedEstimate>(`/business/products/${id}/estimate`, { method: 'PUT', body: JSON.stringify(data) }),
 };
+
+export interface Parcel {
+  length: number;
+  width: number;
+  height: number;
+  weight: number;
+}
+
+export interface ShippingRate {
+  carrier: string;
+  service: string;
+  cents: number;
+  days: number | null;
+  mode: 'test' | 'production';
+}
+
+type ParcelTemplate = Parcel & { name: string; id: number };
+type Destination = { street1: string; city: string; state: string; zip: string; residential: boolean };
+const shippingPath = '/business/products/shipping';
+export const shippingApi = {
+  settings: () => request<{ configured: boolean; templates: ParcelTemplate[] }>(shippingPath + '/templates'),
+  create: (data: Parcel & { name: string }) =>
+    request<ParcelTemplate>(shippingPath + '/templates', { method: 'POST', body: JSON.stringify(data) }),
+  remove: (id: number) => request<void>(shippingPath + '/templates/' + id, { method: 'DELETE' }),
+  quote: (parcel: Parcel, destination: Destination) =>
+    request<ShippingRate[]>(shippingPath + '/quotes', {
+      method: 'POST', body: JSON.stringify({ parcel, destination }),
+    }),
+};

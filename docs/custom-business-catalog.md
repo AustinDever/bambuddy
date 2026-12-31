@@ -112,7 +112,7 @@ the product and verify both movements remain.
 - [x] Product file and plate selector in the catalog interface.
 - [x] Finished stock adjustments and movement history.
 - [x] Profitability calculator, per-product defaults and manual freight.
-- [ ] EasyPost quote-only integration and parcel templates.
+- [x] EasyPost quote-only integration and parcel templates.
 - [ ] Protected customer records, manual orders and production workflow.
 - [ ] Confirmed fulfillment, recovery and manual external labels.
 - [ ] Internal QR navigation and printable labels.
@@ -159,3 +159,45 @@ leaves this table unused.
    should revert to the catalog value. Check that stock is unchanged.
 4. Override wear with zero and verify cost drops by $1. Try saving from
    a stale second tab and confirm the newer estimate is protected.
+
+## Phase 3 · Parcel templates and rate comparison
+
+Open **Business → Profitability → Parcel templates & shipping quotes**.
+Templates store a unique name, outside dimensions in inches and total packed
+weight in ounces (two decimals). Choose one to copy its values, then adjust
+the packed weight if needed. Save a new name to reuse the adjustment. Delete
+a template only after confirming. Deleting never changes a saved estimate.
+Back up custom_business_parcels with the database before upgrades.
+
+### Optional US rates
+
+Enable Bambuddy sign-in and use an administrator account. Configure both
+environment variables on the backend container using a private env file
+outside the repository, readable only by its operator. Recreate the container
+after changing them. Keep credentials out of the browser, logs and commits.
+
+- EASYPOST_API_KEY holds the EasyPost test or production key.
+- BAMBUDDY_SHIP_FROM holds one JSON object. For example,
+  `{"street1":"1 Example St","city":"Cleveland","state":"OH","zip":"44101","residential":true}`.
+  Substitute the actual origin. Use a two-letter uppercase state.
+
+Use a test key first. Check that templates survive reload, then enter a US
+destination and select **Get EasyPost rates**. Only this action sends the
+origin, destination and packed parcel to EasyPost. No customer names, phone
+numbers, email, product details or prices are needed. The app does not save
+addresses or rate responses to the database. EasyPost processes the request
+under its own policies. The backend uses only POST https://api.easypost.com/beta/rates
+and does not create shipments or buy labels. This beta endpoint may change.
+
+Verify test rates are marked and cannot be applied. Change the ZIP or weight
+and check the results disappear. With a production key compare eligible USD
+rates, cheapest first. Delivery days are estimates. **Use for freight** copies
+the selected dollar amount only. Review it before saving product costs.
+Changing the parcel clears the results but leaves any amount already copied
+in the calculator. Requote before relying on it. Enter freight manually for
+other providers, absent rates, service failures or unconfigured installations.
+Verify that buyer shipping, inventory and catalog price remain unchanged.
+
+The catalog API exposes GET/POST /shipping/templates, DELETE
+/shipping/templates/{id} and POST /shipping/quotes under the products prefix.
+API measurements are integer hundredths of inches/ounces. Rates use USD cents.

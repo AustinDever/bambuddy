@@ -15,6 +15,7 @@ from backend.app.models.business_product import (
     BusinessCostDefaults,
     BusinessProduct,
     BusinessProductFile,
+    ParcelTemplate,
     ProductEstimate,
     StockMovement,
 )
@@ -30,6 +31,7 @@ from backend.app.schemas.business_product import (
     StockAdjustment,
     StockResponse,
 )
+from backend.app.services import business_shipping as shipping
 
 _admin = RequireAdminIfAuthEnabled()
 router = APIRouter(
@@ -344,3 +346,47 @@ async def save_estimate(
         await db.rollback()
         raise HTTPException(status_code=409, detail=conflict) from exc
     return {"revision": revision, "inputs": data.inputs}
+
+
+@router.get("/shipping/templates")
+async def shipping_settings(admin=_admin, db: AsyncSession = Depends(get_db, scope="function")):
+    rows = await db.scalars(select(ParcelTemplate).order_by(ParcelTemplate.name))
+    return {
+        "configured": admin is not None and shipping.origin() is not None,
+        "templates": [shipping.TemplateOut.model_validate(row) for row in rows],
+    }
+
+
+@router.post("/shipping/templates", response_model=shipping.TemplateOut, status_code=201)
+async def create_template(data: shipping.TemplateIn, db: AsyncSession = Depends(get_db, scope="function")):
+    row = ParcelTemplate(**data.model_dump())
+    db.add(row)
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="Parcel name already exists") from exc
+    await db.refresh(row)
+    return row
+
+
+@router.delete("/shipping/templates/{template_id}", status_code=204)
+async def delete_template(template_id: int, db: AsyncSession = Depends(get_db, scope="function")):
+    row = await db.get(ParcelTemplate, template_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Parcel not found")
+    await db.delete(row)
+    await db.commit()
+
+
+@router.post("/shipping/quotes", response_model=list[shipping.Rate])
+async def shipping_quotes(data: shipping.QuoteRequest, admin=_admin):
+    if admin is None:
+        raise HTTPException(status_code=403, detail="Enable authentication for external quotes")
+    sender = shipping.origin()
+    if sender is None:
+        raise HTTPException(status_code=503, detail="Shipping is not configured")
+    try:
+        return await shipping.quote(data, sender)
+    except shipping.QuoteUnavailable as exc:
+        raise HTTPException(status_code=502, detail="Shipping rates unavailable") from exc

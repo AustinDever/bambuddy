@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { businessDefaultsApi, estimateApi, type BusinessProduct } from '../api/client';
 import { Button } from '../components/Button';
+import { ShippingQuotes } from './ShippingQuotes';
 import { calculate, type Estimate, type EstimateRecord, type ShopRates } from '../utils/profitability';
 import { parsePriceCents } from '../utils/businessPrice';
 
@@ -73,6 +74,7 @@ function Calculator({ product, shop, saved }: Props & { shop: ShopRates; saved: 
   const [fields, setFields] = useState(() => draft(saved));
   const [channel, setChannel] = useState<Estimate['marketplace']>(saved?.inputs.marketplace ?? 'direct');
   const [trial, setTrial] = useState('');
+  const [shipping, setShipping] = useState(false);
   const save = useMutation({
     mutationFn: (inputs: Estimate) => estimateApi.save(product.id, { inputs, revision }),
     retry: false,
@@ -148,6 +150,13 @@ function Calculator({ product, shop, saved }: Props & { shop: ShopRates; saved: 
             </>}
         </div>
       </div>
+      <Button size="sm" variant="secondary" aria-expanded={shipping} onClick={() => setShipping(!shipping)}>
+        {t("shippingTools")}
+      </Button>
+      {shipping && <ShippingQuotes disabled={save.isPending} apply={cents => {
+        setFields({ ...fields, freight_cents: (cents / 100).toFixed(2) });
+        save.reset();
+      }} />}
       {product.active && <Button size="sm" disabled={!result || save.isPending}
         onClick={() => { if (inputs && result) save.mutate(inputs); }}>{t('saveEstimate')}</Button>}
       {save.isSuccess && <p role="status">{t('estimateSaved')}</p>}
