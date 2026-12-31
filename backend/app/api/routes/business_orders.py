@@ -122,7 +122,7 @@ async def add_customer(data: CustomerIn, db: DB):
 
 
 @router.put("/customers/{key}")
-async def edit_customer(key: Key, data: EditCustomer, db: DB):
+async def edit_customer(key: PathKey, data: EditCustomer, db: DB):
     row = await current(db, Customer, key, data.revision)
     for field, value in data.model_dump(exclude={"revision"}, exclude_unset=True).items():
         setattr(row, field, value)
@@ -164,7 +164,7 @@ async def create_order(data: OrderIn, db: DB):
 
 
 @router.post("/orders/{key}")
-async def change_order(key: Key, data: Change, db: DB):
+async def change_order(key: PathKey, data: Change, db: DB):
     row = await current(db, Sale, key, data.revision)
     allowed = {"open": {"allocate", "cancel"}, "production": {"allocate", "cancel"},
                "ready": {"ship", "cancel"}, "shipped": {"complete"}}
