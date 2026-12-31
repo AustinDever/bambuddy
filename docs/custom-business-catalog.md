@@ -115,7 +115,7 @@ the product and verify both movements remain.
 - [x] EasyPost quote-only integration and parcel templates.
 - [ ] Protected customer records, manual orders and production workflow.
 - [ ] Confirmed fulfillment, recovery and manual external labels.
-- [ ] Internal QR navigation and printable labels.
+- [x] Internal QR navigation and printable labels.
 - [ ] Authorized Etsy and eBay imports with manual fallback.
 - [ ] Analytics.
 - [ ] End-to-end tests and verified deployment and recovery guide.
