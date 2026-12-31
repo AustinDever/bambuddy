@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { qrApi, type BusinessQrScan } from '../api/client';
 
 export function QrNavigator() {
@@ -7,7 +7,7 @@ export function QrNavigator() {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  async function resolve(event: React.FormEvent) {
+  async function resolve(event: FormEvent) {
     event.preventDefault();
     setPending(true);
     setResult(null);
