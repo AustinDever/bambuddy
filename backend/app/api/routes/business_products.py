@@ -5,10 +5,19 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.app.core.auth import RequireAdminIfAuthEnabled
+from backend.app.api.routes.library import _ensure_library_file_visible, get_library_file_plates
+from backend.app.core.auth import RequireAdminIfAuthEnabled, require_ownership_permission
 from backend.app.core.database import get_db
-from backend.app.models.business_product import BusinessCostDefaults, BusinessProduct
-from backend.app.schemas.business_product import BusinessProductIn, BusinessProductResponse, CostDefaults
+from backend.app.core.permissions import Permission
+from backend.app.models.business_product import BusinessCostDefaults, BusinessProduct, BusinessProductFile
+from backend.app.models.library import LibraryFile
+from backend.app.schemas.business_product import (
+    BusinessProductIn,
+    BusinessProductResponse,
+    CostDefaults,
+    ProductFileIn,
+    ProductFileResponse,
+)
 
 router = APIRouter(
     prefix="/business/products",
@@ -116,3 +125,83 @@ async def replace_product(
     for field, value in data.model_dump().items():
         setattr(product, field, value)
     return await _save(db, product)
+
+
+_library_read = require_ownership_permission(Permission.LIBRARY_READ_ALL, Permission.LIBRARY_READ_OWN)
+
+
+def _file_response(link: BusinessProductFile, file: LibraryFile) -> ProductFileResponse:
+    return ProductFileResponse(
+        id=link.id,
+        filename=file.filename,
+        file_id=file.id,
+        plate_index=None if link.plate_index == -1 else link.plate_index,
+        quantity=link.quantity,
+    )
+
+
+@router.get("/{product_id}/files", response_model=list[ProductFileResponse])
+async def list_product_files(
+    product_id: int,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    auth_result=Depends(_library_read),
+):
+    await _get_product(db, product_id)
+    user, can_read_all = auth_result
+    query = (
+        LibraryFile.active()
+        .join(BusinessProductFile, BusinessProductFile.file_id == LibraryFile.id)
+        .add_columns(BusinessProductFile)
+        .where(BusinessProductFile.product_id == product_id)
+        .order_by(BusinessProductFile.id)
+    )
+    if not can_read_all:
+        if user is None:
+            return []
+        query = query.where(LibraryFile.created_by_id == user.id)
+    return [_file_response(link, file) for file, link in (await db.execute(query)).all()]
+
+
+@router.post("/{product_id}/files", response_model=ProductFileResponse, status_code=201)
+async def add_product_file(
+    product_id: int,
+    data: ProductFileIn,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    auth_result=Depends(_library_read),
+):
+    await _get_product(db, product_id)
+    file = _ensure_library_file_visible(await db.get(LibraryFile, data.file_id), *auth_result)
+    if data.plate_index is not None:
+        info = await get_library_file_plates(file.id, db, auth_result)
+        if not any(plate["index"] == data.plate_index for plate in info["plates"]):
+            raise HTTPException(status_code=422, detail="Plate not found in library file")
+    link = BusinessProductFile(
+        product_id=product_id,
+        file_id=file.id,
+        plate_index=-1 if data.plate_index is None else data.plate_index,
+        quantity=data.quantity,
+    )
+    db.add(link)
+    try:
+        await db.flush()
+        response = _file_response(link, file)
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="File link conflict. Reload and try again.") from exc
+    return response
+
+
+@router.delete("/{product_id}/files/{link_id}", status_code=204)
+async def remove_product_file(
+    product_id: int,
+    link_id: int,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    auth_result=Depends(_library_read),
+):
+    link = await db.get(BusinessProductFile, link_id)
+    if link is None or link.product_id != product_id:
+        raise HTTPException(status_code=404, detail="Link not found")
+    _ensure_library_file_visible(await db.get(LibraryFile, link.file_id), *auth_result)
+    await db.delete(link)
+    await db.commit()

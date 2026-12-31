@@ -1,8 +1,11 @@
 """API regression tests for the custom business catalog."""
 
+from zipfile import ZipFile
+
 import pytest
 
 from backend.app.core.auth import create_access_token
+from backend.app.models.library import LibraryFile
 from backend.app.models.settings import Settings
 from backend.app.models.user import User
 
@@ -106,6 +109,7 @@ async def test_access_requires_admin_when_auth_enabled(async_client, db_session)
 
     assert (await async_client.get(BASE)).status_code == 401
     assert (await async_client.get(BASE, headers={"X-API-Key": "bb_not-an-admin"})).status_code == 403
+    assert (await async_client.get(f"{BASE}/1/files")).status_code == 401
     reader = create_access_token({"sub": "catalog-reader"})
     assert (await async_client.get(BASE, headers={"Authorization": f"Bearer {reader}"})).status_code == 403
     assert (await async_client.get(DEFAULTS)).status_code == 401
@@ -159,3 +163,34 @@ async def test_invalid_defaults_preserve_estimates(async_client):
     assert (await async_client.put(DEFAULTS, json={})).status_code == 422
     assert (await async_client.put(DEFAULTS, json={**COSTS, "extra": 1})).status_code == 422
     assert (await async_client.get(DEFAULTS)).json() == COSTS
+
+
+@pytest.mark.asyncio
+async def test_product_files(async_client, db_session, tmp_path):
+    path = tmp_path / "holder.3mf"
+    with ZipFile(path, "w") as archive:
+        archive.writestr("Metadata/plate_2.json", "{}")
+    file = LibraryFile(filename=path.name, file_path=str(path), file_type="3mf", file_size=path.stat().st_size)
+    db_session.add(file)
+    await db_session.flush()
+    file_id = file.id
+    await db_session.commit()
+    product = (await async_client.post(BASE, json=PRODUCT)).json()
+    url = f"{BASE}/{product['id']}/files"
+    payload = {"file_id": file_id, "quantity": 2}
+    for quantity in (0, -1, True, 1.5):
+        assert (await async_client.post(url, json={**payload, "quantity": quantity})).status_code == 422
+    assert (await async_client.post(url, json={**payload, "file_id": file_id + 10000})).status_code == 404
+    assert (await async_client.post(url, json={**payload, "plate_index": 9})).status_code == 422
+    whole = await async_client.post(url, json=payload)
+    assert whole.status_code == 201, whole.text
+    assert whole.json()["plate_index"] is None
+    assert (await async_client.post(url, json=payload)).status_code == 409
+    plate = await async_client.post(url, json={**payload, "plate_index": 2})
+    assert plate.status_code == 201, plate.text
+    assert plate.json() == {**payload, "plate_index": 2, "filename": path.name, "id": plate.json()["id"]}
+    assert (await async_client.get(url)).json() == [whole.json(), plate.json()]
+    link_id = whole.json()["id"]
+    assert (await async_client.delete(f"{BASE}/{product['id'] + 1}/files/{link_id}")).status_code == 404
+    assert (await async_client.delete(f"{url}/{link_id}")).status_code == 204
+    assert (await async_client.get(url)).json() == [plate.json()]
