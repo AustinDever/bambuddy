@@ -484,3 +484,10 @@ The API is under /api/v1/business/products/marketplaces:
 Configuration is operator supplied at runtime and is never committed: BAMBUDDY_ETSY_CLIENT_ID, BAMBUDDY_ETSY_CLIENT_SECRET, BAMBUDDY_EBAY_CLIENT_ID, BAMBUDDY_EBAY_CLIENT_SECRET, and BAMBUDDY_MARKETPLACE_REDIRECT_URI (HTTPS). Set BAMBUDDY_EBAY_MODE=sandbox for test calls. Production eBay calls require production mode and approved scopes. Etsy requires an approved app and the transactions_r and shops_r scopes. Developer approval, shop IDs, redirect registration and OAuth consent are external prerequisites, so this repository does not claim a live marketplace connection. If approval or credentials are unavailable, use manual order entry and keep synchronization disabled. Shopify is deliberately not included in this phase.
 
 Before enabling a provider, test its OAuth callback in a disposable account, confirm that the token key file or MFA_ENCRYPTION_KEY is backed up securely, and verify that external order data is not written to logs. Never paste credentials into GitHub or source-controlled compose files.
+
+
+## Phase 8 · Business analytics
+
+The read-only analytics endpoints are under /api/v1/business/products/analytics and require the same business administrator access as orders. GET /summary supports start and end dates, channel, SKU, and an include_cancelled flag. It returns integer USD cents for revenue, costs, profit, estimated versus realized freight, per-channel totals, and row-level missing-input flags. Discounts and refunds are subtracted from revenue when present in the historical snapshot. Actual shipment cost is used when recorded; otherwise the original freight estimate remains visible.
+
+GET /export.csv accepts the same filters and exports only order metrics, never customer names, addresses, contact fields, or secrets. Missing cost fields are reported in the missing_inputs column rather than silently presenting an accounting-quality result. These are operational estimates, not tax or accounting advice. Cancelled orders are excluded by default and can be explicitly included for reconciliation.
