@@ -160,6 +160,51 @@ async def test_verify_pack_and_new_low(async_client, monkeypatch):
         assert notify.await_count == calls
 
 
+@pytest.mark.asyncio
+async def test_authorized_store_search_is_read_only(async_client, monkeypatch):
+    monkeypatch.setenv("BAMBUDDY_FILAMENT_FEED", "polymaker-us")
+    monkeypatch.delenv("BAMBUDDY_FILAMENT_APPROVED", raising=False)
+    monkeypatch.setattr(routes, "next_search", 0)
+    payload = {"term": "PETG"}
+    path = URL + "/search"
+    assert (await async_client.post(path, json=payload)).status_code == 409
+    monkeypatch.setenv("BAMBUDDY_FILAMENT_APPROVED", "yes")
+    assert (await async_client.post(path, json={"term": "https://example.org"})).status_code == 422
+    variant = {
+        "id": "gid://shopify/ProductVariant/123",
+        "price": {"amount": "18.99", "currencyCode": "USD"},
+        "title": "Clear / 1 kg",
+        "availableForSale": True,
+    }
+    product = {"handle": "clear", "title": "PETG", "vendor": "Sample", "variants": {"nodes": [variant]}}
+    result = {"data": {"search": {"nodes": [product]}}}
+    get = AsyncMock(side_effect=["", json.dumps(result)])
+    monkeypatch.setattr(sources, "read", get)
+    response = await async_client.post(path, json=payload)
+    assert response.status_code == 200
+    assert response.json()[0]["per_kg"] == 1899
+    assert get.await_args.kwargs["payload"]["variables"] == payload
+    assert (await async_client.get(URL)).json()["items"] == []
+    assert (await async_client.post(path, json=payload)).status_code == 429
+    variant["price"]["currencyCode"] = "CAD"
+    with pytest.raises(ValueError):
+        sources.shop_results("https://example.org", result)
+
+
+@pytest.mark.asyncio
+async def test_woo_keyword_tracking(monkeypatch):
+    monkeypatch.setenv("BAMBUDDY_FILAMENT_FEED", "woocommerce-us")
+    monkeypatch.setenv("BAMBUDDY_FILAMENT_STORE", "https://example.org")
+    monkeypatch.setenv("BAMBUDDY_FILAMENT_APPROVED", "yes")
+    monkeypatch.setenv("BAMBUDDY_FILAMENT_SEARCH", "PLA black")
+    monkeypatch.delenv("BAMBUDDY_FILAMENT_PRODUCTS", raising=False)
+    get = AsyncMock(side_effect=["", "[]"])
+    monkeypatch.setattr(sources, "read", get)
+    with pytest.raises(ValueError, match="No matching offers"):
+        await feed.download()
+    assert get.await_args.args[1] == "https://example.org/wp-json/wc/store/v1/products?search=PLA+black&per_page=20"
+
+
 def test_null_guards():
     for schema, data in [
         (routes.Schedule, {"hours": None}),

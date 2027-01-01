@@ -2,6 +2,8 @@
 
 import asyncio
 import logging
+import os
+import time
 from contextlib import asynccontextmanager, suppress
 from datetime import timedelta
 from uuid import UUID
@@ -22,9 +24,11 @@ from backend.app.models.spool import Spool
 from backend.app.schemas.not_null import IgnoresNullForRequiredColumns
 from backend.app.services import filament_deals as feed
 from backend.app.services.filament_deals import Offer, now, rounded
+from backend.app.services.filament_sources import discover, searchable
 
 log = logging.getLogger(__name__)
 refresh_lock = asyncio.Lock()
+next_search = 0.0
 
 
 def record(deal, offer, stamp):
@@ -235,6 +239,7 @@ async def listings(db: AsyncSession = session):
     currency = await db.scalar(select(Settings.value).where(Settings.key == "currency"))
     return {
         "configured": feed.configured(),
+        "searchable": searchable(),
         "provider": feed.provider(),
         "attempted": config.attempted.isoformat() + "Z" if config and config.attempted else None,
         "hours": config.hours if config else 12,
@@ -243,6 +248,31 @@ async def listings(db: AsyncSession = session):
         "usd": currency in (None, "USD"),
         "items": [present(row, stamp) for row in await db.scalars(select(Deal).order_by(Deal.id))],
     }
+
+
+class StoreSearch(BaseModel):
+    term: str = Field(min_length=2, max_length=80, pattern=r"^[\p{L}\p{N}][\p{L}\p{N} .+/-]*$")
+
+
+@router.post("/search")
+async def search_store(data: StoreSearch):
+    global next_search
+    if not searchable():
+        raise HTTPException(409, "No authorized searchable store configured")
+    async with refresh_lock:
+        if time.monotonic() < next_search:
+            raise HTTPException(429, "Store search is cooling down. Try again later.")
+        next_search = time.monotonic() + 30
+        try:
+            async with asyncio.timeout(25):
+                rows = await discover(os.environ["BAMBUDDY_FILAMENT_FEED"], term=data.term)
+        except feed.Unavailable as exc:
+            if exc.until:
+                next_search = max(next_search, time.monotonic() + (exc.until - now()).total_seconds())
+            raise HTTPException(502, "Store unavailable. Try again later.") from None
+        except Exception:
+            raise HTTPException(502, "Store search failed. Check source access and product data.") from None
+        return [{**offer.model_dump(), **offer.rates()} for offer in rows.values()]
 
 
 @router.post("")

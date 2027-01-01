@@ -21,7 +21,7 @@ async function openBoard(automatic = false, stale = true) {
   const user = userEvent.setup();
   vi.spyOn(filamentDealsApi, 'list').mockResolvedValue({
     items: [entry, { ...entry, id: 2, color: 'Red', count: null, per_kg: null, stale }],
-    internal: true, usd: true, configured: automatic, provider: automatic ? 'Polymaker US' : null, hours: 12,
+    internal: true, usd: true, configured: automatic, searchable: automatic, provider: automatic ? 'Polymaker US' : null, hours: 12,
   });
   const save = vi.spyOn(filamentDealsApi, 'save').mockResolvedValue({});
   render(<QueryClientProvider client={new QueryClient()}>
@@ -34,6 +34,24 @@ async function openBoard(automatic = false, stale = true) {
 
 describe('Filament Deals', () => {
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+  it('offers external site searches without sending keystrokes to a provider', async () => {
+    const { user, save } = await openBoard();
+    await user.type(screen.getByRole('searchbox'), 'PETG black');
+    const link = screen.getByRole('link', { name: /us.store.bambulab.com/ }) as HTMLAnchorElement;
+    expect(new URL(link.href).searchParams.get('q')).toBe('site:us.store.bambulab.com PETG black');
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('shows live results independently of tracked offers', async () => {
+    const { user, save } = await openBoard(true);
+    save.mockResolvedValueOnce([{ ...entry, color: 'Gold' }]);
+    await user.type(screen.getByRole('searchbox'), 'PLA');
+    await user.click(screen.getByRole('button', { name: 'Search Polymaker US' }));
+    expect(await screen.findByText(/Sample · PLA · Gold/)).toBeTruthy();
+    expect(save).toHaveBeenCalledWith('/search', 'POST', { term: 'PLA' });
+    expect(screen.getByText(/Sample · PLA · Black/)).toBeTruthy();
+  });
 
   it('labels the verified weight in the Business namespace and preserves known grams', async () => {
     const { user } = await openBoard(true, false);
