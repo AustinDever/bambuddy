@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.app.api.routes.business_shipments import router as shipments_router
 from backend.app.api.routes.business_orders import router as sales_router
 from backend.app.api.routes.filament_deals import router as deals_router
+from backend.app.api.routes.business_marketplaces import router as marketplaces_router
 from backend.app.api.routes.library import _ensure_library_file_visible, get_library_file_plates
 from backend.app.core.auth import RequireAdminIfAuthEnabled, require_ownership_permission
 from backend.app.core.database import get_db
@@ -44,6 +45,7 @@ router = APIRouter(
 )
 # Static /deals must precede /{product_id}.
 router.include_router(deals_router)
+router.include_router(marketplaces_router)
 
 
 async def _get_product(db: AsyncSession, product_id: int) -> BusinessProduct:
