@@ -23,6 +23,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from backend.app.core.auth import RequireAdminIfAuthEnabled
 from backend.app.core.database import Base, get_db
 from backend.app.core.encryption import mfa_decrypt, mfa_encrypt
+from backend.app.schemas.not_null import IgnoresNullForRequiredColumns
 
 _admin = RequireAdminIfAuthEnabled()
 router = APIRouter(prefix="/marketplaces", tags=["custom-marketplaces"], dependencies=[_admin])
@@ -64,8 +65,8 @@ class OAuthState(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime)
 
 
-class Setup(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+class Setup(IgnoresNullForRequiredColumns):
+    __orm_table__ = "custom_marketplace_connections"
     shop_id: str | None = Field(default=None, max_length=120)
 
 
