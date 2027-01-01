@@ -16,14 +16,13 @@ from urllib.parse import urlencode
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, UniqueConstraint, select
+from sqlalchemy import JSON, DateTime, Integer, String, UniqueConstraint, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.app.core.auth import RequireAdminIfAuthEnabled
 from backend.app.core.database import Base, get_db
 from backend.app.core.encryption import mfa_decrypt, mfa_encrypt
-from backend.app.core.config import settings as app_settings
 
 _admin = RequireAdminIfAuthEnabled()
 router = APIRouter(prefix="/marketplaces", tags=["custom-marketplaces"], dependencies=[_admin])
