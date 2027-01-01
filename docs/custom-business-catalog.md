@@ -465,3 +465,22 @@ lower it to rearm. Cancel a receipt and check no inventory change. Confirm
 two 500 g units for $25.79 and check both costs are $25.79/kg. With an
 authorized test endpoint verify refresh, missing rows and malformed data
 handling. No purchase, postage or printer dispatch is part of these tests.
+
+
+## Phase 7 · Etsy and eBay order synchronization
+
+Business marketplace synchronization is read-only and uses documented OAuth APIs. It stores an external order snapshot for review. It does not scrape storefront pages, create listings, buy postage, or silently create a Bambuddy sale. Refreshes are idempotent on provider and external order ID, so retrying sync updates an existing snapshot instead of duplicating it. Acknowledge marks a reviewed external order and is not a shipping command.
+
+The API is under /api/v1/business/products/marketplaces:
+
+- GET lists Etsy and eBay connection status without exposing tokens.
+- POST /{provider}/authorize starts the PKCE/state-protected OAuth flow.
+- GET /oauth/callback exchanges the short-lived code and encrypts access and refresh tokens with Bambuddy's existing MFA_ENCRYPTION_KEY or data-directory Fernet key. Tokens are never returned or logged.
+- PUT /{provider} sets an Etsy shop ID after authorization.
+- POST /{provider}/sync reads paid/unshipped Etsy receipts or eBay Fulfillment orders and upserts snapshots.
+- GET /orders lists synchronized snapshots for manual mapping to catalog products and manual order creation.
+- POST /orders/{id}/acknowledge records that a snapshot was reviewed.
+
+Configuration is operator supplied at runtime and is never committed: BAMBUDDY_ETSY_CLIENT_ID, BAMBUDDY_ETSY_CLIENT_SECRET, BAMBUDDY_EBAY_CLIENT_ID, BAMBUDDY_EBAY_CLIENT_SECRET, and BAMBUDDY_MARKETPLACE_REDIRECT_URI (HTTPS). Set BAMBUDDY_EBAY_MODE=sandbox for test calls. Production eBay calls require production mode and approved scopes. Etsy requires an approved app and the transactions_r and shops_r scopes. Developer approval, shop IDs, redirect registration and OAuth consent are external prerequisites, so this repository does not claim a live marketplace connection. If approval or credentials are unavailable, use manual order entry and keep synchronization disabled. Shopify is deliberately not included in this phase.
+
+Before enabling a provider, test its OAuth callback in a disposable account, confirm that the token key file or MFA_ENCRYPTION_KEY is backed up securely, and verify that external order data is not written to logs. Never paste credentials into GitHub or source-controlled compose files.
