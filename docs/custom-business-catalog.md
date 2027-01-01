@@ -280,6 +280,30 @@ are shared by the shop.
 - [ ] Live verification with approved US retailer feeds. No credentials,
       retailer agreement or external catalog are bundled.
 
+#### Store search
+
+**Find filament online** keeps live results separate from saved offers. Without
+a configured source, enter keywords and choose a domain to open a site-specific
+Google search. Only clicking a link sends that query to Google. These links do
+not import prices. Keep personal information out of search terms.
+
+For in-app USD results configure an approved Shopify, Polymaker or WooCommerce
+source as below. Use **Search** to query that store. This preview writes no
+history or inventory. The operator can set `BAMBUDDY_FILAMENT_SEARCH` to a
+single keyword phrase such as `black PETG` instead of setting
+`BAMBUDDY_FILAMENT_PRODUCTS` to automatically refresh the matching offers.
+Pass the variables to the application container and recreate it after changes.
+Use only an authorized provider that permits the selected refresh and retention.
+
+The [Shopify Storefront search API](https://shopify.dev/docs/api/storefront/latest/queries/search)
+must accept tokenless US product searches. Results cover up to six products
+and the first 20 variants each. WooCommerce checks the first 20 products and
+skips variable parents. These are limited search results, not full stock lists.
+Search ranking changes can mark offers missing. An empty scheduled result
+retains the previous snapshot and reports a refresh failure. Interactive
+searches have a 30-second cooldown. The API paths have offline regression
+coverage only. No direct ELEGOO, SUNLU or Bambu Lab price access is bundled.
+
 #### Automatic prices without maintaining a feed
 
 Choose one adapter per instance. Set the environment variables below on the

@@ -232,8 +232,8 @@ def keepa_request(codes):
         connection.close()
 
 
-async def read(client, url, robots=False):
-    async with client.stream("GET", url) as response:
+async def read(client, url, robots=False, payload=None):
+    async with client.stream("POST" if payload else "GET", url, **({"json": payload} if payload else {})) as response:
         if robots and response.status_code == 404:
             return ""
         if response.status_code != 200 or response.headers.get("content-encoding", "identity") != "identity":
@@ -246,13 +246,64 @@ async def read(client, url, robots=False):
         return data.decode("utf-8-sig")
 
 
-async def discover(source):
+SEARCH = """
+query Filament($term: String!) @inContext(country: US) {
+  search(first: 6, query: $term, types: [PRODUCT]) {
+    nodes { ... on Product {
+      title handle vendor
+      variants(first: 20) { nodes { id title availableForSale price { amount currencyCode } } }
+    } }
+  }
+}
+"""
+
+
+def searchable():
+    source = os.getenv("BAMBUDDY_FILAMENT_FEED")
+    return (
+        os.getenv("BAMBUDDY_FILAMENT_APPROVED") == "yes"
+        and source in {"polymaker-us", "shopify-us", "woocommerce-us"}
+        and (source == "polymaker-us" or bool(os.getenv("BAMBUDDY_FILAMENT_STORE")))
+    )
+
+
+def shop_results(base, result):
+    if result.get("errors"):
+        raise ValueError("Storefront search unavailable")
+    rows = {}
+    for product in result["data"]["search"]["nodes"]:
+        handle = product["handle"]
+        if not re.fullmatch("[a-z0-9-]+", handle):
+            raise ValueError("Invalid handle")
+        for variant in product["variants"]["nodes"]:
+            code = variant["id"].removeprefix("gid://shopify/ProductVariant/")
+            price = variant["price"]
+            if not code.isdigit() or price["currencyCode"] != "USD":
+                raise ValueError("Invalid US variant")
+            amount = cents(f"{price['amount']} USD")
+            if amount:
+                add(
+                    rows,
+                    store=urlsplit(base).hostname,
+                    link=f"{base}/products/{handle}?variant={code}",
+                    title=product["title"],
+                    variant=variant["title"],
+                    brand=product["vendor"],
+                    price=amount,
+                    available=variant["availableForSale"],
+                )
+    return rows
+
+
+async def discover(source, term=None):
     if os.getenv("BAMBUDDY_FILAMENT_APPROVED") != "yes":
         raise ValueError("Confirm provider access before enabling refresh")
     preset = source == "polymaker-us"
     selection = os.getenv("BAMBUDDY_FILAMENT_PRODUCTS", "polymaker-petg-translucent" if preset else "")
     codes = [part.strip() for part in selection.split(",")]
-    if not all(codes) or len(codes) > 6 or len(set(codes)) != len(codes):
+    if term is not None and (not searchable() or source != os.getenv("BAMBUDDY_FILAMENT_FEED")):
+        raise ValueError("Select an approved searchable store")
+    if term is None and (not all(codes) or len(codes) > 6 or len(set(codes)) != len(codes)):
         raise ValueError("Choose one to six distinct products")
     rows = {}
     if source == "keepa-us":
@@ -273,11 +324,24 @@ async def discover(source):
             rules = RobotFileParser()
             rules.parse(policy.splitlines())
 
-            async def get(url):
+            async def get(url, payload=None):
                 if not rules.can_fetch(AGENT, url):
                     raise ValueError("Store disallows refresh")
                 await asyncio.sleep(max(1, rules.crawl_delay(AGENT) or 0))
-                return await read(client, url)
+                return await read(client, url, payload=payload)
+
+            if term is not None:
+                if source == "woocommerce-us":
+                    params = urlencode({"search": term, "per_page": 20})
+                    products = json.loads(await get(base + "/wp-json/wc/store/v1/products?" + params))
+                    if not isinstance(products, list):
+                        raise ValueError("Unexpected products response")
+                    for product in products:
+                        if not product.get("variations") and product["prices"]["currency_code"] == "USD":
+                            woo(rows, base, product)
+                    return rows
+                payload = {"query": SEARCH, "variables": {"term": term}}
+                return shop_results(base, json.loads(await get(base + "/api/2026-10/graphql.json", payload)))
 
             for code in codes:
                 before = len(rows)

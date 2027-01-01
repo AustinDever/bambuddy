@@ -32,6 +32,7 @@ interface Deal {
 }
 
 interface Board {
+  searchable?: boolean;
   provider?: string;
   attempted?: string;
   configured: boolean;
@@ -99,6 +100,56 @@ function PriceTrend({ item }: { item: Deal }) {
     </svg>
     <figcaption>{t('fdRange', { min: money(min), max: money(max) })}</figcaption>
   </figure>;
+}
+
+const sites = ['us.elegoo.com', 'www.sunlu.com', 'us.store.bambulab.com', 'shop.polymaker.com'];
+
+function StoreSearch({ board }: { board: Board }) {
+  const { t } = useTranslation('customBusiness');
+  const [input, setInput] = useState('');
+  const term = input.trim();
+  const search = useMutation({
+    mutationFn: async (term: string) => {
+      const result = await filamentDealsApi.save('/search', 'POST', { term }) as Deal[];
+      return result.sort((a, b) => Number(b.available) - Number(a.available)
+        || (a.per_kg ?? Infinity) - (b.per_kg ?? Infinity));
+    },
+    retry: false,
+  });
+  return <section className="space-y-3 rounded-lg border border-bambu-dark-tertiary p-3">
+    <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
+      event.preventDefault();
+      if (board.searchable && term.length >= 2 && !search.isPending) search.mutate(term);
+    }}>
+      <label className="min-w-0 flex-1">{t('fdSearch')}
+        <input type="search" className={field} maxLength={80} value={input} placeholder={t('fdExample')}
+          onChange={e => { setInput(e.target.value); search.reset(); }} disabled={search.isPending} />
+      </label>
+      {board.searchable && <button className={action} disabled={term.length < 2 || search.isPending}>
+        {search.isPending ? t('fdLoading') : t('fdSearchStore', { store: board.provider })}
+      </button>}
+    </form>
+    <p>{t('fdSites')}</p>
+    {term.length >= 2 && <div className="flex flex-wrap gap-3">{sites.map(site =>
+      <a className="text-bambu-green underline" key={site} target="_blank" rel="noopener noreferrer"
+        href={'https://www.google.com/search?q=' + encodeURIComponent('site:' + site + ' ' + term)}>{site} ↗</a>
+    )}</div>}
+    {!board.searchable && <p>{t('fdNoSearch')} <a className="text-bambu-green underline" target="_blank" rel="noopener noreferrer"
+      href="https://github.com/AustinDever/bambuddy/blob/custom-dev/docs/custom-business-catalog.md#store-search">{t('fdGuide')}</a></p>}
+    {search.isError && <p role="alert">{search.error.message}</p>}
+    {search.data && <div aria-live="polite" className="max-h-96 space-y-2 overflow-auto">
+      <p>{search.data.length ? t('fdStorePreview') : t('fdNoResults')}</p>
+      {search.data.map(item => <div key={item.link} className="rounded bg-bambu-dark p-2">
+        <a href={item.link} target="_blank" rel="noopener noreferrer" className="text-bambu-green underline">
+          {item.brand} · {item.material} · {item.color} · {item.refill ? t('fdRefill') : t('fdSpool')}
+        </a>
+        <p>{item.store} · {money(item.price)} · {money(item.per_kg)} / kg · {money(item.per_spool)} {t('fdEach')}</p>
+        <p>{t('fdPack', { count: item.count ?? '?', grams: item.grams ?? '?', price: money(item.price), shipping: t('fdUnknown') })}</p>
+        {!item.available && <p>{t('fdUnavailable')}</p>}
+        {item.per_kg == null && <p>{t('fdUnverified')}</p>}
+      </div>)}
+    </div>}
+  </section>;
 }
 
 function DealBoard() {
@@ -179,6 +230,8 @@ function DealBoard() {
     || rank(a) - rank(b));
 
   return <fieldset className="min-w-0 space-y-4 text-sm" disabled={save.isPending}>
+    <StoreSearch board={board} />
+    <h3 className="font-medium">{t('fdTracked')}</h3>
     <p>{t('fdBasis')}</p>
     {board.provider && <p>{t('fdSource', { provider: board.provider })} {board.attempted &&
       t('fdAttempt', { time: new Date(board.attempted).toLocaleString() })}</p>}
@@ -224,7 +277,7 @@ function DealBoard() {
         : save.isSuccess ? t('fdSaved') : null}
       {query.isError && <button type="button" onClick={() => void query.refetch()}>{t('fdRetry')}</button>}
     </div>
-    {!visible.length && <p>{t('fdEmpty')}</p>}
+    {!visible.length && <p>{board.items.length ? t('fdEmpty') : t('fdNoTracked')}</p>}
     {visible.slice(0, limit).map(item => <article key={item.id} className="space-y-3 rounded-lg border border-bambu-dark-tertiary p-3 break-words">
       <div className="flex flex-wrap justify-between gap-2">
         <a className="font-semibold text-bambu-green underline" href={item.link} target="_blank" rel="noopener noreferrer">

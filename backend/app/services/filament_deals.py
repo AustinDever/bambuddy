@@ -170,7 +170,13 @@ async def download():
     if url in {"polymaker-us", "shopify-us", "woocommerce-us", "jsonld-us", "keepa-us"}:
         from backend.app.services.filament_sources import discover
 
-        return await discover(url)
+        term = os.getenv("BAMBUDDY_FILAMENT_SEARCH", "").strip()
+        if term and os.getenv("BAMBUDDY_FILAMENT_PRODUCTS"):
+            raise ValueError("Choose either a keyword search or a product selection")
+        offers = await discover(url, term=term or None)
+        if not offers:
+            raise ValueError("No matching offers. Keep previous observations.")
+        return offers
     headers = {"Accept-Encoding": "identity"}
     adafruit = url == "adafruit-pla"
     if adafruit:
